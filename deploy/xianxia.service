@@ -1,0 +1,30 @@
+# 我靠修仙考上研究生 · systemd 服务示例（Linux 云服务器）
+# 用法：
+#   1. 把项目放到 /opt/EnglishWeb，替换所有 /opt/EnglishWeb 为你的实际路径
+#   2. 把 XIANXIA_SECRET 换成随机长串：openssl rand -hex 32
+#   3. sudo cp deploy/xianxia.service /etc/systemd/system/
+#   4. sudo systemctl daemon-reload && sudo systemctl enable --now xianxia
+#   5. sudo journalctl -u xianxia -f  查看日志
+#
+# 注意：若服务器上没有 pip 安装 flask（vendor 是 Windows 依赖），先执行：
+#   sudo python3 -m pip install flask waitress
+
+[Unit]
+Description=WoKaoXiuXian word game (Flask + waitress)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/EnglishWeb
+Environment=XIANXIA_HOST=127.0.0.1
+Environment=XIANXIA_PORT=8000
+Environment=XIANXIA_SECRET=请替换为随机长串
+Environment=XIANXIA_HTTPS=1
+ExecStart=/usr/bin/python3 /opt/EnglishWeb/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

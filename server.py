@@ -36,10 +36,10 @@ def main():
         app.run(host=host, port=port, debug=False)
         return
     print("=" * 52)
-    print("  修仙背单词游戏 · 生产模式（waitress）")
+    print("  我靠修仙考上研究生 · 生产模式（waitress）")
     print(f"  监听: http://{host}:{port}")
     print("=" * 52)
-    serve(app, host=host, port=port, threads=8, ident="XianTuCiLu")
+    serve(app, host=host, port=port, threads=8, ident="WoKaoXiuXian")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-/* ============ 仙途词录 · 全局样式 ============ */
+/* ============ 我靠修仙考上研究生 · 全局样式 ============ */
 :root {
   --bg-0: #0a0e1a;
   --bg-1: #10182e;
@@ -20,7 +20,11 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
-html, body { height: 100%; }
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
 body {
   font-family: var(--font-body);
@@ -28,6 +32,7 @@ body {
   background: linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 45%, var(--bg-2) 100%);
   overflow-x: hidden;
   min-height: 100vh;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .hidden { display: none !important; }
@@ -305,6 +310,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   position: relative;
   font-family: Georgia, "Times New Roman", serif; font-size: 40px;
   color: #e8eeff; text-shadow: 0 0 22px rgba(140, 170, 255, 0.55); min-height: 48px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .trib-phonetic { position: relative; color: var(--ink-dim); margin: 4px 0 16px; min-height: 18px; }
 #tribOptions { position: relative; margin-bottom: 10px; }
@@ -411,6 +418,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-family: Georgia, "Times New Roman", serif;
   font-size: 46px; color: var(--gold-bright); letter-spacing: 1px;
   text-shadow: 0 0 20px rgba(212, 175, 55, 0.45);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .word-phonetic { color: var(--ink-dim); margin-top: 8px; font-size: 15px; min-height: 20px; }
 
@@ -511,7 +520,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(24, 34, 64, 0.85);
 }
 .speaker { font-size: 12px; color: var(--ink-dim); letter-spacing: 2px; margin-bottom: 6px; }
-.bubble-word { font-family: Georgia, serif; font-size: 34px; color: var(--gold-bright); }
+.bubble-word { font-family: Georgia, serif; font-size: 34px; color: var(--gold-bright); overflow-wrap: anywhere; word-break: break-word; }
 
 /* ---------- 历练：帮助 ---------- */
 .help-wrap { max-width: 680px; margin: 0 auto; text-align: center; }
@@ -535,7 +544,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid var(--panel-border); background: var(--panel);
   box-shadow: 0 16px 60px rgba(0, 0, 0, 0.6);
   animation: fadeUp 0.3s ease;
-  max-height: 92vh; overflow-y: auto;
+  max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
 .modal-title { font-family: var(--font-title); font-size: 24px; color: var(--gold-bright); letter-spacing: 4px; margin-bottom: 14px; }
 .modal-sub { color: var(--ink-dim); font-size: 13px; margin-bottom: 16px; letter-spacing: 1px; }
@@ -584,13 +593,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .profile-search input { margin: 0; flex: 1; }
 .profile-search select { margin: 0; width: 130px; }
 
-.learned-list { max-height: 42vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.learned-list { max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
 .learned-item {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px;
   border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(24, 34, 64, 0.65);
 }
-.learned-item .lw-word { font-family: Georgia, serif; font-size: 17px; color: var(--gold-bright); min-width: 130px; }
+.learned-item .lw-word { font-family: Georgia, serif; font-size: 17px; color: var(--gold-bright); min-width: 130px; overflow-wrap: anywhere; }
 .learned-item .lw-meaning { flex: 1; font-size: 13px; color: var(--ink); line-height: 1.6; }
 .learned-item .lw-meta { text-align: right; font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
 .learned-item .lw-cat {
@@ -632,14 +641,151 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   100% { opacity: 0; transform: translateY(-46px); }
 }
 
-/* ---------- 响应式 ---------- */
+/* ---------- 响应式（移动端适配） ---------- */
 @media (max-width: 640px) {
-  .game-title { font-size: 34px; letter-spacing: 6px; }
-  .btn-start { font-size: 20px; padding: 14px 40px; letter-spacing: 5px; }
-  .options-grid { grid-template-columns: 1fr; }
-  .word-card { font-size: 34px; }
-  .battle-word-bubble .bubble-word, .bubble-word { font-size: 26px; }
-  .stat-cards { flex-direction: column; align-items: center; }
-  .logo { font-size: 19px; }
-  .panel { padding: 22px 16px; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+
+  /* 顶栏 */
+  .topbar { padding: 8px 10px; gap: 8px; }
+  .top-left { gap: 8px; width: 100%; justify-content: space-between; }
+  .top-right { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+  .logo { font-size: 17px; letter-spacing: 1px; }
+  .cat-btn { font-size: 12px; padding: 4px 9px; }
+  .user-chip { font-size: 12px; padding: 4px 8px; }
+  .top-right .btn { font-size: 12px; padding: 5px 9px; letter-spacing: 1px; }
+
+  /* 主页 */
+  .view { padding: 22px 12px 44px; }
+  .home-center { padding-top: 12px; }
+  .game-title { font-size: 30px; letter-spacing: 5px; }
+  .game-subtitle { font-size: 13px; letter-spacing: 2px; margin-bottom: 24px; }
+  .btn-start { font-size: 19px; padding: 13px 34px; letter-spacing: 4px; }
+  .stat-cards { flex-direction: column; align-items: stretch; gap: 12px; margin-top: 28px; }
+  .stat-card { min-width: 0; padding: 14px 18px; }
+  .stat-value { font-size: 22px; }
+  .cultivation-wrap { width: 100%; margin-top: 18px; padding: 12px 14px; }
+  .cultivation-label { font-size: 12px; flex-wrap: wrap; gap: 4px; }
+
+  /* 面板 */
+  .panel { padding: 18px 12px; }
+  .panel-title { font-size: 22px; letter-spacing: 2px; }
+  .panel-sub { font-size: 12px; margin-bottom: 16px; }
+  .panel-head { gap: 8px; }
+  .panel-head .panel-title { font-size: 20px; }
+  .btn { font-size: 13px; padding: 7px 12px; letter-spacing: 1px; min-height: 40px; }
+  .btn-sm { min-height: 34px; }
+
+  /* 难度 / 模式卡片堆叠 */
+  .diff-grid { gap: 12px; }
+  .diff-card { width: 100%; padding: 18px 14px; }
+  .mode-grid { gap: 12px; }
+  .mode-card { width: 100%; padding: 20px 16px; }
+  .mode-icon { font-size: 36px; }
+
+  /* 关卡列表 */
+  .panel-levels { height: min(78vh, 760px); }
+  .level-list { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .level-item { padding: 14px 6px 10px; }
+  .level-item .lv-num { font-size: 16px; }
+
+  /* 游戏通用头 */
+  .game-head { gap: 8px; }
+  .game-progress, .game-cult { font-size: 12px; }
+
+  /* 修炼 */
+  .realm-progress { padding: 8px 12px; margin-bottom: 10px; }
+  .realm-progress-label { font-size: 12px; flex-wrap: wrap; gap: 4px; }
+  .realm-progress-num { margin-left: 0; }
+  .cult-scene { padding: 22px 14px 18px; }
+  .cult-aura { font-size: 42px; }
+  .cult-desc { font-size: 12px; margin-bottom: 14px; }
+  .word-card { font-size: 30px; }
+  .word-phonetic { font-size: 13px; }
+
+  /* 选项 */
+  .options-grid { grid-template-columns: 1fr; gap: 8px; }
+  .option-btn { font-size: 14px; padding: 12px 12px; min-height: 44px; }
+  .countdown { height: 8px; margin-bottom: 10px; }
+  .feedback { font-size: 13px; }
+
+  /* 战斗 */
+  .battle-field { padding: 14px 10px; gap: 6px; }
+  .fighter-avatar { font-size: 32px; }
+  .fighter-name { font-size: 13px; letter-spacing: 1px; }
+  .hp-text { font-size: 10px; }
+  .vs { font-size: 16px; }
+  .turn-banner { font-size: 15px; letter-spacing: 2px; margin: 10px 0 8px; }
+  .battle-word-bubble { padding: 12px; }
+  .bubble-word { font-size: 24px; }
+
+  /* 剧情 / 帮助 */
+  .story-wrap { padding: 22px 16px; }
+  .story-scroll { font-size: 16px; line-height: 1.9; }
+  .help-bubble { font-size: 15px; padding: 14px 16px; }
+  .help-person { font-size: 42px; }
+
+  /* 弹窗 */
+  .overlay { padding: 10px; }
+  .modal { padding: 22px 16px; }
+  .modal-title { font-size: 20px; letter-spacing: 2px; }
+  .modal input, .modal select { font-size: 16px; padding: 10px 12px; }
+  .auth-tab { font-size: 14px; letter-spacing: 2px; }
+
+  /* 个人中心 */
+  .profile-modal { width: 96vw; }
+  .profile-row input { min-width: 0; }
+  .profile-search { flex-wrap: wrap; }
+  .profile-search select { width: 100%; }
+  .learned-item { flex-wrap: wrap; gap: 6px; }
+  .learned-item .lw-word { min-width: 0; font-size: 15px; }
+  .learned-item .lw-meaning { font-size: 12px; }
+  .learned-item .lw-meta { white-space: normal; }
+  .learned-list { max-height: 38vh; }
+  .save-actions { gap: 8px; }
+  .save-note { font-size: 11px; }
+
+  /* 雷劫 */
+  .trib-modal { width: 96vw; padding: 20px 14px; }
+  .trib-title { font-size: 22px; letter-spacing: 4px; }
+  .trib-target { font-size: 12px; }
+  .trib-status { font-size: 12px; gap: 6px; }
+  #tribOptions .option-btn { font-size: 13px; padding: 10px; min-height: 42px; }
+  .trib-word { font-size: 30px; }
+
+  /* 结算 */
+  .result-modal h3 { font-size: 22px; }
+  .result-modal p { font-size: 14px; }
+
+  /* Toast */
+  .toast { bottom: 22px; max-width: 92vw; font-size: 13px; }
+}
+
+@media (max-width: 400px) {
+  .game-title { font-size: 25px; letter-spacing: 3px; }
+  .btn-start { font-size: 17px; padding: 12px 26px; letter-spacing: 3px; }
+  .logo { font-size: 15px; }
+  .cat-btn { padding: 4px 7px; font-size: 11px; }
+  .top-right .btn { font-size: 11px; padding: 4px 7px; }
+  .word-card { font-size: 26px; }
+  .bubble-word { font-size: 21px; }
+  .trib-word { font-size: 24px; }
+  .stat-value { font-size: 19px; }
+}
+
+/* 触屏设备：去掉 hover 造成的"粘住"高亮 */
+@media (hover: none) {
+  .btn:hover { box-shadow: none; border-color: rgba(212, 175, 55, 0.5); }
+  .btn-primary:hover { box-shadow: none; }
+  .option-btn:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(24, 34, 64, 0.85);
+  }
+  .cat-btn:hover { color: var(--ink-dim); }
+  .level-item:not(.locked):hover {
+    transform: none; border-color: rgba(255, 255, 255, 0.14); box-shadow: none;
+  }
+  .diff-card:hover, .mode-card:hover {
+    transform: none; border-color: rgba(212, 175, 55, 0.35); box-shadow: none;
+  }
+  .btn-start:hover { transform: none; }
 }

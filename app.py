@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""修仙背单词游戏 · Flask 主程序。
+"""我靠修仙考上研究生 · Flask 主程序。
 
 启动：python app.py  →  http://127.0.0.1:5000
 """
@@ -15,8 +15,15 @@ VENDOR = os.path.join(HERE, "vendor")
 if os.path.isdir(VENDOR) and VENDOR not in sys.path:
     sys.path.insert(0, VENDOR)
 
-from flask import Flask, jsonify, render_template, request, session
-from werkzeug.security import check_password_hash, generate_password_hash
+try:
+    from flask import Flask, jsonify, render_template, request, session
+    from werkzeug.security import check_password_hash, generate_password_hash
+except ImportError:
+    # 例如 Linux 服务器上 vendor/ 里是 Windows 二进制依赖时，回退到系统 pip 安装的包
+    if VENDOR in sys.path:
+        sys.path.remove(VENDOR)
+    from flask import Flask, jsonify, render_template, request, session
+    from werkzeug.security import check_password_hash, generate_password_hash
 
 import config
 import database as db
@@ -577,7 +584,7 @@ if __name__ == "__main__":
     host = os.environ.get("XIANXIA_HOST", "127.0.0.1")
     port = int(os.environ.get("XIANXIA_PORT", "5000"))
     print("=" * 52)
-    print("  修仙背单词游戏 · 启动")
+    print("  我靠修仙考上研究生 · 启动")
     print(f"  访问地址: http://{'127.0.0.1' if host in ('0.0.0.0', '127.0.0.1') else host}:{port}")
     print("=" * 52)
     app.run(host=host, port=port, debug=False)

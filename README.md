@@ -1,6 +1,6 @@
-# 仙途词录 · 修仙背单词游戏（Flask）
+# 我靠修仙考上研究生 · 修仙背单词游戏（Flask）
 
-一个「Flask 风格」的修仙题材背单词网页游戏：以词入道，以考渡劫，以历练证长生。
+一个「Flask 风格」的修仙题材背单词网页游戏：以词入道，以考渡劫，以历练证长生。手机浏览器也能流畅游玩。
 
 ## 启动
 
@@ -29,6 +29,7 @@
 | 倒计时 | 所有答题环节 6~15 秒：敌人修为越高时间越短；自身修为越高思考时间越短 |
 | 修为境界 | 炼气 → 筑基 → 金丹 → 元婴 → 化神 → 炼虚 |
 | 存档系统 | 每次作答**自动保存**到 SQLite；个人中心可**导出 JSON 存档**（备份）与**导入存档**（迁移/恢复） |
+| 移动端适配 | **手机浏览器自动适配**：响应式布局（顶栏换行、选项单列、按钮加大触控区、弹窗自适应），iOS/Android 均可流畅游玩 |
 
 ## 存档系统与数据保存
 
@@ -41,20 +42,45 @@
 
 ## 部署到域名服务器（可选）
 
-项目已内置生产启动入口 `server.py`（使用 waitress，纯 Python，已装进 vendor/）。
+> **只租域名还不够**：域名只是「门牌号」，还需要一台能运行 Python 的服务器（或托管平台）来跑程序。
+> 项目已自带生产启动入口与部署配套文件。
 
-```bash
-# 1. 上传整个项目目录到服务器（包含 vendor/、data/、instance/）
-# 2. 设置环境变量并启动：
-export XIANXIA_SECRET="请替换为随机长串（openssl rand -hex 32）"
-export XIANXIA_HOST="0.0.0.0"      # 监听所有网卡
-export XIANXIA_PORT="8000"         # 端口（域名反代可继续用 80/443）
-python server.py
+### 路线 A：云服务器 / VPS（推荐，完全可控）
 
-# 或使用 server.bat（Windows）
-```
+1. 购买一台 Linux 云服务器（阿里云/腾讯云/华为云，或海外 Vultr/DigitalOcean 等），装 Python 3.10+
+2. 上传项目（二选一）：
+   - **Git 克隆（推荐）**：`git clone https://gitee.com/romeel/english-web.git /opt/EnglishWeb`（需先在本地 `git push` 最新代码；私有仓库需配置访问令牌或 SSH 密钥）
+   - **scp 上传**：`scp -r D:\EnglishWeb root@服务器IP:/opt/`（上传后得到 `/opt/EnglishWeb`）
+3. 安装依赖（Linux 上 vendor 是 Windows 依赖，装系统包即可，代码会自动回退到系统包）：
+   ```bash
+   cd /opt/EnglishWeb
+   sudo apt install -y python3-venv
+   python3 -m venv .venv && source .venv/bin/activate
+   pip install flask waitress
+   ```
+4. 设置环境变量并启动：
+   ```bash
+   export XIANXIA_SECRET="$(openssl rand -hex 32)"   # 会话密钥，生产必设
+   export XIANXIA_HOST="127.0.0.1"
+   export XIANXIA_PORT="8000"
+   export XIANXIA_HTTPS="1"                          # 走 HTTPS 时开启
+   python3 server.py
+   ```
+5. 用 Nginx 反向代理并配置 HTTPS：参考 [deploy/nginx.conf](deploy/nginx.conf)（含 80→443 跳转、证书示例）
+6. 用 systemd 守护进程防崩溃：参考 [deploy/xianxia.service](deploy/xianxia.service)
+7. 域名 DNS 解析到服务器公网 IP；国内服务器记得完成**域名备案**
 
-环境变量说明：
+> 更新代码：服务器上执行 `cd /opt/EnglishWeb && git pull`，然后 `sudo systemctl restart xianxia`。
+
+### 路线 B：托管平台（省事，无需运维）
+
+Railway / Render / Fly.io 等支持 Python 的平台也可以直接跑：
+- 启动命令填 `python server.py`（或 `python app.py`）
+- 设置环境变量 `XIANXIA_SECRET`、`XIANXIA_HOST=0.0.0.0`、`XIANXIA_PORT=<平台指定端口>`
+- 务必挂载**持久磁盘**并把 `instance/` 放到持久卷上（SQLite 数据不能丢）
+- ⚠️ Vercel / Netlify 这类纯静态/无状态平台**不适合**本游戏（需要常驻 Python 进程 + 持久 SQLite）
+
+### 环境变量说明
 
 | 变量 | 说明 | 默认 |
 | --- | --- | --- |
@@ -63,11 +89,11 @@ python server.py
 | `XIANXIA_SECRET` | 会话签名密钥，**生产必须设置** | 内置默认值（仅测试） |
 | `XIANXIA_HTTPS` | 设为 `1` 时 Cookie 走 Secure（HTTPS 部署必开） | 关闭 |
 
-生产建议：
+### 生产注意事项
 
-1. 用 Nginx / Caddy 反向代理到 `127.0.0.1:8000`，并配置 HTTPS（Let's Encrypt）。
-2. 把 `instance/xianxia.db` 放在持久磁盘上，不要随代码重新部署覆盖。
-3. 定期备份 `instance/xianxia.db`（或用页面导出存档做用户级备份）。
+1. 用 Nginx / Caddy 反向代理到 `127.0.0.1:8000`，并配置 HTTPS（Let's Encrypt 免费证书）。
+2. 把 `instance/xianxia.db` 放在持久磁盘上，**不要随代码重新部署覆盖**。
+3. 定期备份 `instance/xianxia.db`（或用个人中心「导出存档」做用户级备份）。
 4. 如用域名 + HTTPS，务必设置 `XIANXIA_SECRET` 和 `XIANXIA_HTTPS=1`。
 
 ## 项目结构
