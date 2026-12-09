@@ -260,44 +260,54 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .side-icon { font-size: 18px; }
 .content { flex: 1; min-width: 0; }
 
-/* ---------- 洞府主页 ---------- */
-.hub-panel { width: 100%; }
-.hub-head {
-  display: flex; align-items: center; gap: 16px; width: 100%;
-  padding-bottom: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  flex-wrap: wrap;
+/* ---------- 洞府主页（Melvor 风格：简洁信息面板） ---------- */
+.hub-panel { width: 100%; align-items: stretch; padding: 18px 20px; }
+.hub-top {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 12px; flex-wrap: wrap; padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
-.hub-avatar { font-size: 44px; filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.4)); }
-.hub-title { flex: 1; min-width: 140px; }
-.hub-title h2 { font-family: var(--font-title); font-size: 24px; color: var(--gold-bright); letter-spacing: 2px; }
-.hub-sub { color: var(--ink-dim); font-size: 13px; margin-top: 4px; }
-.hub-stats { display: flex; gap: 10px; flex-wrap: wrap; }
-.hub-stat {
-  font-size: 13px; color: var(--ink); padding: 6px 12px; border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(24, 34, 64, 0.7);
+.hub-ident { min-width: 0; }
+.hub-name {
+  font-family: var(--font-title); font-size: 21px; color: var(--ink);
+  letter-spacing: 1px; text-align: left;
 }
-.hub-stat b { color: var(--gold-bright); font-size: 15px; }
-.hub-progress { width: 100%; padding: 16px 0 6px; }
-.hub-hint { font-size: 12px; color: var(--ink-dim); min-height: 18px; margin-top: 6px; }
-.hub-hint.warn { color: #ffd77a; animation: pulseGlow 1.6s ease-in-out infinite; }
-.hub-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
-.hub-card {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 18px 10px; cursor: pointer; border-radius: 12px;
-  border: 1px solid rgba(212, 175, 55, 0.3);
-  background: linear-gradient(180deg, rgba(30, 42, 78, 0.75), rgba(16, 24, 46, 0.85));
-  color: var(--ink); transition: all 0.2s;
+.hub-sub { color: var(--ink-dim); font-size: 12px; margin-top: 3px; }
+.hub-combat {
+  display: flex; gap: 18px; font-size: 12px; color: var(--ink-dim);
+  white-space: nowrap; padding-top: 2px;
 }
-.hub-card:hover { border-color: var(--gold); transform: translateY(-3px); box-shadow: 0 8px 22px rgba(212, 175, 55, 0.22); }
-.hub-card-icon { font-size: 30px; }
-.hub-card-name { font-family: var(--font-title); font-size: 18px; color: var(--gold-bright); letter-spacing: 3px; }
-.hub-card-desc { font-size: 11px; color: var(--ink-dim); text-align: center; line-height: 1.6; }
-.hub-mini { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-.mini-chip {
-  font-size: 12px; color: var(--ink-dim); padding: 5px 11px; border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(15, 21, 38, 0.6);
+.hub-combat b { color: var(--ink); font-size: 14px; font-weight: 600; margin-left: 3px; }
+.hub-bar-row { padding: 14px 0 8px; }
+.hub-bar-label {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--ink-dim); margin-bottom: 7px;
 }
-.mini-chip b { color: var(--gold-bright); margin-left: 2px; }
+.hub-arrow { color: var(--ink-dim); opacity: 0.6; }
+.hub-cult-num { margin-left: auto; color: var(--ink); font-size: 12px; }
+.hub-hint { font-size: 11px; color: var(--ink-dim); min-height: 16px; margin-top: 7px; }
+.hub-hint.warn { color: #e0c05a; }
+.hub-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.hub-nav-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 12px 14px; cursor: pointer; border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1a2233; color: var(--ink);
+  font-family: var(--font-title); font-size: 15px; letter-spacing: 1px;
+  text-align: left; transition: border-color 0.15s, background 0.15s;
+}
+.hub-nav-btn:hover { border-color: rgba(212, 175, 55, 0.45); background: #1e273b; }
+.hub-nav-btn small {
+  font-family: var(--font-body); font-size: 10px; color: var(--ink-dim);
+  letter-spacing: 0; font-weight: normal;
+}
+.hub-meta {
+  display: flex; gap: 20px; flex-wrap: wrap;
+  font-size: 11px; color: var(--ink-dim);
+  border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 12px;
+}
+.hub-meta b { color: var(--ink); font-weight: 600; margin-left: 2px; }
+.hub-panel .btn-trib { margin-top: 12px; width: auto; align-self: flex-start; }
 
 /* ---------- 难度/选项胶囊 ---------- */
 .pill-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }
@@ -527,18 +537,18 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .trib-countdown { position: relative; margin: 6px 0 10px; }
 #tribFeedback { position: relative; }
 
-/* ---------- 响应式 ---------- */
+/* ---------- 面板 ---------- */
 .panel {
   display: flex; flex-direction: column; align-items: center;
-  padding: 30px 26px; border-radius: 16px;
-  border: 1px solid var(--panel-border);
-  background: var(--panel);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  padding: 24px 22px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #141b2b;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
   animation: fadeUp 0.35s ease;
 }
 .panel-title {
-  font-family: var(--font-title); font-size: 30px; color: var(--gold-bright);
-  letter-spacing: 4px; margin-bottom: 8px; text-align: center;
+  font-family: var(--font-title); font-size: 24px; color: var(--gold-bright);
+  letter-spacing: 3px; margin-bottom: 8px; text-align: center;
 }
 .panel-sub { color: var(--ink-dim); font-size: 14px; letter-spacing: 1px; margin-bottom: 22px; text-align: center; }
 .panel-head {
@@ -903,16 +913,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .cultivation-label { font-size: 12px; flex-wrap: wrap; gap: 4px; }
 
   /* 洞府 */
-  .hub-head { gap: 10px; }
-  .hub-avatar { font-size: 36px; }
-  .hub-title h2 { font-size: 20px; }
-  .hub-stats { width: 100%; }
-  .hub-stat { font-size: 12px; padding: 5px 10px; }
-  .hub-card { padding: 14px 10px; }
-  .hub-card-icon { font-size: 24px; }
-  .hub-card-name { font-size: 16px; }
-  .hub-mini { gap: 6px; }
-  .mini-chip { font-size: 11px; }
+  .hub-panel { padding: 14px 14px; }
+  .hub-name { font-size: 18px; }
+  .hub-combat { gap: 12px; font-size: 11px; }
+  .hub-nav { grid-template-columns: 1fr; gap: 6px; }
+  .hub-nav-btn { padding: 10px 12px; font-size: 14px; }
 
   /* 面板 */
   .panel { padding: 18px 12px; }

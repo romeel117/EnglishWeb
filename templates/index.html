@@ -90,48 +90,35 @@
       <!-- 洞府 -->
       <section class="view" id="viewHome">
         <div class="panel hub-panel">
-          <div class="hub-head">
-            <div class="hub-avatar">🧙</div>
-            <div class="hub-title">
-              <h2 id="homeCharName">未登录</h2>
+          <div class="hub-top">
+            <div class="hub-ident">
+              <div class="hub-name" id="homeCharName">未登录</div>
               <div class="hub-sub" id="homeRealmStage">登录后开始修仙</div>
             </div>
-            <div class="hub-stats">
-              <span class="hub-stat">🗡️ 攻击 <b id="hubAtk">—</b></span>
-              <span class="hub-stat">❤️ 生命 <b id="hubHp">—</b></span>
+            <div class="hub-combat">
+              <span>攻击 <b id="hubAtk">—</b></span>
+              <span>生命 <b id="hubHp">—</b></span>
             </div>
           </div>
-          <div class="hub-progress">
-            <div class="cultivation-label">
+          <div class="hub-bar-row">
+            <div class="hub-bar-label">
               <span id="homeRealmName">炼气期</span>
-              <span class="rp-arrow">→</span>
+              <span class="hub-arrow">→</span>
               <span id="homeNextRealm">筑基期</span>
-              <span class="cultivation-num" id="homeCultText">修为 0/100</span>
+              <span class="hub-cult-num" id="homeCultText">修为 0/100</span>
             </div>
             <div class="realm-bar"><div class="realm-fill" id="homeCultFill"></div></div>
-            <div class="hub-hint" id="homeCultHint"></div>
+            <div class="hub-hint" id="homeCultHint">登录后开始积累修为</div>
           </div>
-          <div class="hub-cards">
-            <button class="hub-card" data-nav="train">
-              <span class="hub-card-icon">🧘</span>
-              <span class="hub-card-name">修 炼</span>
-              <span class="hub-card-desc">参悟单词积累修为（主要来源）</span>
-            </button>
-            <button class="hub-card" data-nav="trial">
-              <span class="hub-card-icon">⚔️</span>
-              <span class="hub-card-name">历 练</span>
-              <span class="hub-card-desc">奇遇剧情，有机会获得装备</span>
-            </button>
-            <button class="hub-card" data-nav="dungeon">
-              <span class="hub-card-icon">🏯</span>
-              <span class="hub-card-name">副 本</span>
-              <span class="hub-card-desc">多波次战斗，通关必掉装备</span>
-            </button>
+          <div class="hub-nav">
+            <button class="hub-nav-btn" data-nav="train">修炼 <small>参悟单词，+5 修为</small></button>
+            <button class="hub-nav-btn" data-nav="trial">历练 <small>奇遇剧情，掉落装备</small></button>
+            <button class="hub-nav-btn" data-nav="dungeon">副本 <small>多波战斗，通关必掉</small></button>
           </div>
-          <div class="hub-mini">
-            <span class="mini-chip">已背单词 <b id="homeLearned">🔒</b></span>
-            <span class="mini-chip">装备 <b id="homeItemCount">—</b></span>
-            <span class="mini-chip">副本进度 <b id="homeDungeon">—</b></span>
+          <div class="hub-meta">
+            <span>已背单词 <b id="homeLearned">🔒</b></span>
+            <span>装备 <b id="homeItemCount">—</b></span>
+            <span>副本 <b id="homeDungeon">—</b></span>
           </div>
           <button class="btn btn-trib hidden" id="btnHomeTribulation">⚡ 大圆满 · 渡雷劫</button>
         </div>
