@@ -7,7 +7,7 @@
   <title>我靠修仙考上研究生</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="start-mode">
   <!-- 背景装饰 -->
   <div class="bg-layer">
     <div class="bg-mountains"></div>
@@ -19,6 +19,27 @@
     <div class="bg-star" style="left:24%;top:6%"></div>
     <div class="bg-star" style="left:55%;top:9%"></div>
     <div class="bg-star" style="left:78%;top:14%"></div>
+  </div>
+
+  <!-- 开始菜单（登录前） -->
+  <div id="startScreen" class="start-screen">
+    <div class="start-inner">
+      <div class="start-logo">☯</div>
+      <h1 class="start-title">我靠修仙考上研究生</h1>
+      <p class="start-sub">以词入道 · 以考渡劫 · 以历练证长生</p>
+      <button class="btn-start" id="btnStartGame">开 始 游 戏</button>
+      <p class="start-hint">选择词库后进入仙途 · 登录后自动存档 · 手机电脑均可游玩</p>
+    </div>
+  </div>
+
+  <!-- 选择词库 -->
+  <div class="overlay hidden" id="bankOverlay">
+    <div class="modal bank-modal">
+      <h3 class="modal-title">选择英语词库</h3>
+      <p class="modal-sub">选择要修习的词库，开启你的修仙之路</p>
+      <div class="bank-grid" id="bankGrid"></div>
+      <button class="btn-close" data-close="bankOverlay">✕</button>
+    </div>
   </div>
 
   <!-- 顶栏 -->

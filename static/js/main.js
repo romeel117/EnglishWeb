@@ -52,6 +52,7 @@ async function init() {
   bindNameModal();
   bindTrialPanel();
   bindSound();
+  bindStartScreen();
   window.addEventListener('xianxia:needLogin', () => {
     toast('请先登录', '');
     showOverlay('authOverlay');
@@ -64,6 +65,57 @@ async function init() {
   }
   await refreshMe(true);
   setNav('home');
+}
+
+/* ---------- 开始菜单（登录前） ---------- */
+function bindStartScreen() {
+  document.getElementById('btnStartGame').addEventListener('click', () => {
+    AudioMgr.sfx('click');
+    renderBankGrid();
+    showOverlay('bankOverlay');
+  });
+}
+
+function renderBankGrid() {
+  const grid = document.getElementById('bankGrid');
+  grid.innerHTML = '';
+  const meta = [
+    ['cet4', '📘', '四级词汇'],
+    ['cet6', '📗', '六级词汇'],
+    ['kaoyan', '📕', '考研词汇'],
+  ];
+  for (const [cat, icon, label] of meta) {
+    const total = S.stats ? S.stats.categories[cat].total : '—';
+    const card = document.createElement('button');
+    card.className = 'bank-card';
+    card.innerHTML = `<span class="bank-icon">${icon}</span>
+      <span class="bank-name">${label}</span>
+      <span class="bank-count">共 ${total} 词</span>`;
+    card.addEventListener('click', () => chooseBank(cat));
+    grid.appendChild(card);
+  }
+}
+
+function chooseBank(cat) {
+  S.category = cat;
+  renderCategoryTabs();
+  hideOverlay('bankOverlay');
+  AudioMgr.sfx('click');
+  if (S.user) {
+    enterGame();
+  } else {
+    S.pendingStart = true;
+    showOverlay('authOverlay');
+  }
+}
+
+function enterGame() {
+  S.pendingStart = false;
+  document.body.classList.remove('start-mode');
+  document.getElementById('startScreen').classList.add('hidden');
+  setNav('home');
+  AudioMgr.play('daily', 1.2);
+  if (S.user && !S.user.character_name) showOverlay('nameOverlay');
 }
 
 /* ---------- 声音系统 ---------- */
@@ -230,7 +282,10 @@ async function refreshMe(first) {
       await loadEquipData();
       await ensureDungeonInfo();
       updateHub();
-      if (first && !S.user.character_name) showOverlay('nameOverlay');
+      // 开始菜单阶段不弹出起名，进入游戏后再提示
+      if (first && !S.user.character_name && !document.body.classList.contains('start-mode')) {
+        showOverlay('nameOverlay');
+      }
     } else {
       S.user = null;
       S.overview = null;
@@ -530,8 +585,13 @@ function bindAuth() {
       await loadEquipData();
       updateHub();
       toast(mode === 'register' ? '注册成功，欢迎踏入仙途！' : '欢迎回来，道友！');
-      if (!S.user.character_name) showOverlay('nameOverlay');
-      setNav('home');
+      if (S.pendingStart) {
+        enterGame();
+        if (!S.user.character_name) showOverlay('nameOverlay');
+      } else {
+        if (!S.user.character_name) showOverlay('nameOverlay');
+        setNav('home');
+      }
     } catch (e) {
       errEl.textContent = e.message;
     } finally {
@@ -546,9 +606,13 @@ async function doLogout() {
   S.overview = null;
   S.equip = null;
   S.dungeonInfo = null;
+  S.pendingStart = false;
   updateTopbar();
   updateHub();
-  setNav('home');
+  // 回到开始菜单
+  document.body.classList.add('start-mode');
+  document.getElementById('startScreen').classList.remove('hidden');
+  AudioMgr.sfx('click');
   toast('已退出登录，后会有期');
 }
 
