@@ -51,6 +51,7 @@ async function init() {
   bindProfile();
   bindNameModal();
   bindTrialPanel();
+  bindSound();
   window.addEventListener('xianxia:needLogin', () => {
     toast('请先登录', '');
     showOverlay('authOverlay');
@@ -63,6 +64,63 @@ async function init() {
   }
   await refreshMe(true);
   setNav('home');
+}
+
+/* ---------- 声音系统 ---------- */
+function bindSound() {
+  AudioMgr.loadPrefs();
+  const menu = document.getElementById('soundMenu');
+  const btn = document.getElementById('btnSound');
+  const syncUI = () => {
+    document.getElementById('optBgm').checked = AudioMgr.bgmOn;
+    document.getElementById('optSfx').checked = AudioMgr.sfxOn;
+    document.getElementById('optSpeak').checked = AudioMgr.speakOn;
+    btn.textContent = AudioMgr.bgmOn || AudioMgr.sfxOn ? '🔊' : '🔇';
+  };
+  syncUI();
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu.classList.toggle('hidden');
+    AudioMgr.sfx('click');
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.classList.contains('hidden') && !menu.contains(e.target)) {
+      menu.classList.add('hidden');
+    }
+  });
+  document.getElementById('optBgm').addEventListener('change', (e) => {
+    AudioMgr.setBgm(e.target.checked);
+    syncUI();
+  });
+  document.getElementById('optSfx').addEventListener('change', (e) => {
+    AudioMgr.setSfx(e.target.checked);
+    syncUI();
+  });
+  document.getElementById('optSpeak').addEventListener('change', (e) => {
+    AudioMgr.setSpeak(e.target.checked);
+    syncUI();
+  });
+  // 浏览器限制自动播放：首次交互后再播放日常 BGM
+  const kick = () => {
+    AudioMgr.ensure();
+    if (AudioMgr.bgmOn) AudioMgr.play('daily', 1.4);
+    document.removeEventListener('pointerdown', kick);
+  };
+  document.addEventListener('pointerdown', kick, { once: true });
+  // 预加载英文语音列表（部分浏览器异步返回）
+  if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices) {
+    try {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        try { window.speechSynthesis.getVoices(); } catch (e) { /* ignore */ }
+      };
+    } catch (e) { /* ignore */ }
+  }
+  // 点击单词可重新朗读
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('.word-card, .bubble-word, .trib-word');
+    if (el) AudioMgr.speak(el.textContent);
+  });
 }
 
 /* ---------- 导航 ---------- */

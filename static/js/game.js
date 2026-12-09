@@ -128,6 +128,7 @@ function showCultivateQuestion() {
   fb.textContent = '';
   Cult.locked = false;
   updateCultProgress();
+  AudioMgr.speak(q.word); // 单词标准读音
   Cult.countdown.start(answerSeconds(S.user.cultivation, 0, 'cultivate'));
 }
 
@@ -153,6 +154,7 @@ async function onCultivateAnswer(choice) {
       Cult.correctTotal++;
       Cult.mastered.add(q.word);
       Cult.gainTotal += resp.gain;
+      AudioMgr.sfx('correct');
       fb.className = 'feedback ok';
       fb.innerHTML = `参悟成功！「${esc(q.word)}」—— ${esc(q.meaning)}<br>` +
         (resp.gain > 0
@@ -163,6 +165,7 @@ async function onCultivateAnswer(choice) {
       document.getElementById('cultAura').style.animation = '';
     } else {
       Cult.wrongTotal++;
+      AudioMgr.sfx('wrong');
       fb.className = 'feedback bad';
       fb.innerHTML = (choice === -1
         ? `时间已到，未能参悟…… 正确释义：${esc(q.meaning)}`
@@ -263,6 +266,8 @@ function openBattle(opts) {
     (S.user.character_name || S.user.username) + ' · ' + realmDisplay(S.user);
   updateBattleHp();
   showOverlay('battleOverlay');
+  AudioMgr.sfx('battleStart');
+  AudioMgr.play('battle', 1.0);   // 日常音乐提前淡出，切入战斗音乐
   enemyTurn();
 }
 
@@ -328,6 +333,7 @@ async function enemyTurn() {
   fb.className = 'feedback'; fb.textContent = '';
   renderBattleOptions(q);
   Battle.locked = false;
+  AudioMgr.speak(q.word);
   Battle.countdown.start(answerSeconds(S.user.cultivation, Battle.enemy.cultivation, 'enemy'));
 }
 
@@ -344,6 +350,7 @@ async function playerTurn() {
   fb.className = 'feedback'; fb.textContent = '';
   renderBattleOptions(q);
   Battle.locked = false;
+  AudioMgr.speak(q.word);
   Battle.countdown.start(answerSeconds(S.user.cultivation, 0, 'player'));
 }
 
@@ -385,6 +392,7 @@ async function onBattleAnswer(choice) {
     if (correct) {
       fb.className = 'feedback ok';
       fb.innerHTML = `身法如电，成功闪避！「${esc(word)}」—— ${esc(q.meaning)}` + gainHtml(resp);
+      AudioMgr.sfx('dodge');
       floatText(playerCard, '闪避!', 'dodge');
     } else {
       const dmg = rollDamage(Battle.enemy.atk);
@@ -392,6 +400,7 @@ async function onBattleAnswer(choice) {
       fb.className = 'feedback bad';
       fb.innerHTML = (choice === -1 ? '躲闪不及，被击中！' : '回答错误，受到攻击！') +
         `受到 <b>${dmg}</b> 点伤害。正确释义：${esc(q.meaning)}`;
+      AudioMgr.sfx('hit');
       playerCard.classList.add('hit');
       setTimeout(() => playerCard.classList.remove('hit'), 500);
       floatText(playerCard, '-' + dmg, 'dmg');
@@ -406,6 +415,7 @@ async function onBattleAnswer(choice) {
       Battle.enemyHp = Math.max(0, Battle.enemyHp - dmg);
       fb.className = 'feedback ok';
       fb.innerHTML = `剑光如虹，命中要害！对敌人造成 <b>${dmg}</b> 点伤害。` + gainHtml(resp);
+      AudioMgr.sfx('hit');
       floatText(enemyCard, '-' + dmg, 'dmg');
       updateBattleHp();
     } else {
@@ -425,6 +435,8 @@ function battleEnd(won) {
   Battle.locked = true;
   if (Battle.countdown) Battle.countdown.cancel();
   hideOverlay('battleOverlay');
+  AudioMgr.play('daily', 1.2);   // 战斗音乐淡出，回到日常音乐
+  AudioMgr.sfx(won ? 'victory' : 'defeat');
   if (won) {
     if (Battle.onWin) Battle.onWin();
   } else {
@@ -529,6 +541,7 @@ async function trialEventWon(ev) {
     applyUserResp(resp);
   } catch (e) { /* ignore */ }
   const drops = (resp && resp.drops) || [];
+  if (drops.length) AudioMgr.sfx('loot');
   const storyEl = document.getElementById('trialStory');
   document.getElementById('trialStoryWrap').classList.remove('hidden');
   await typeText(storyEl,
@@ -570,6 +583,7 @@ async function startHelp(ev) {
     `对方指着玉简上的一个词问道：「此词何解？」—— ${q.word}`;
   const fb = document.getElementById('helpFeedback');
   fb.className = 'feedback'; fb.textContent = '';
+  AudioMgr.speak(q.word);
   const opts = document.getElementById('helpOptions');
   opts.innerHTML = '';
   q.options.forEach((m, i) => {
@@ -608,11 +622,13 @@ async function onHelpAnswer(choice) {
   } catch (e) { /* ignore */ }
 
   if (correct) {
+    AudioMgr.sfx('correct');
     fb.className = 'feedback ok';
     fb.innerHTML = `对方露出喜色：多谢道友！<br>${esc(ev.ok_text)}` +
       (resp && resp.gain > 0 ? `<span class="gain">修为 +${resp.gain}</span>`
         : (resp && resp.can_breakthrough ? `<span class="gain">修为已满，待渡雷劫</span>` : ''));
   } else {
+    AudioMgr.sfx('wrong');
     const mock = ev.mock_texts[Math.floor(Math.random() * ev.mock_texts.length)];
     fb.className = 'feedback bad';
     fb.innerHTML = (choice === -1 ? '你迟迟不语……<br>' : '你答错了……<br>') +
@@ -699,7 +715,9 @@ async function dungeonWaveWon() {
     });
     applyUserResp(resp);
   } catch (e) { /* ignore */ }
-  ((resp && resp.drops) || []).forEach(d => toast(`获得装备：${d.name}`, 'gain'));
+  const drops = (resp && resp.drops) || [];
+  if (drops.length) AudioMgr.sfx('loot');
+  drops.forEach(d => toast(`获得装备：${d.name}`, 'gain'));
   Dun.waveIdx++;
   if (resp && resp.cleared) { dungeonComplete(resp); return; }
   await sleep(1100);
@@ -788,6 +806,8 @@ async function startTribulation(onDone) {
     document.getElementById('tribHpText').textContent = `${t.hp} / ${t.max_hp}`;
     document.getElementById('tribHpFill').style.width = '100%';
     Trib.countdown = new Countdown(document.getElementById('tribCountdown'), () => onTribAnswer(null));
+    AudioMgr.sfx('thunder');
+    AudioMgr.play('battle', 0.8);
     showOverlay('tribulationOverlay');
     renderTribQuestion();
   } catch (e) {
@@ -818,6 +838,7 @@ function renderTribQuestion() {
   fb.className = 'feedback';
   fb.textContent = '';
   Trib.locked = false;
+  AudioMgr.speak(q.word);
   Trib.countdown.start(t.seconds);
 }
 
@@ -850,9 +871,11 @@ async function onTribAnswer(choice) {
   if (resp.correct) {
     fb.className = 'feedback ok';
     fb.innerHTML = `词盾凝成，雷劫被挡下！「${esc(q.word)}」`;
+    AudioMgr.sfx('correct');
   } else {
     fb.className = 'feedback bad';
     fb.innerHTML = `雷劫加身，气血受损 <b>${Trib.state.damage}</b> 点！正确释义：${esc(q.meaning || '')}`;
+    AudioMgr.sfx('thunder');
   }
   document.getElementById('tribHpFill').style.width =
     Math.max(0, (resp.hp / resp.max_hp) * 100) + '%';
@@ -876,6 +899,8 @@ function finishTribulation(resp) {
   Trib.state = null;
   Trib.locked = true;
   hideOverlay('tribulationOverlay');
+  AudioMgr.play('daily', 1.2);
+  AudioMgr.sfx(resp.success ? 'victory' : 'defeat');
   applyUserResp(resp);
   if (typeof updateCultProgress === 'function') updateCultProgress();
   updateHub();

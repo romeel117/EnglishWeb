@@ -138,6 +138,17 @@ body {
 }
 .user-chip .realm-tag { color: var(--jade); margin-left: 6px; font-size: 12px; }
 
+/* 声音设置菜单 */
+.sound-menu {
+  position: fixed; top: 58px; right: 16px; z-index: 60;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--panel-border); background: rgba(16, 24, 46, 0.97);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.sound-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.sound-opt input { accent-color: var(--gold); }
+
 /* ---------- 按钮 ---------- */
 .btn {
   font-family: var(--font-title); font-size: 15px; letter-spacing: 2px;

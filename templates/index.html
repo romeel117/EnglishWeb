@@ -39,11 +39,19 @@
     </div>
     <div class="top-right">
       <span class="user-chip" id="userChip">未登录</span>
+      <button class="btn btn-ghost" id="btnSound" title="声音设置">🔊</button>
       <button class="btn btn-ghost" id="btnProfile">☰ 个人</button>
       <button class="btn btn-ghost" id="btnAuth">登录 / 注册</button>
       <button class="btn btn-ghost hidden" id="btnLogout">退出</button>
     </div>
   </header>
+
+  <!-- 声音设置菜单 -->
+  <div class="sound-menu hidden" id="soundMenu">
+    <label class="sound-opt"><input type="checkbox" id="optBgm" checked> 背景音乐</label>
+    <label class="sound-opt"><input type="checkbox" id="optSfx" checked> 战斗音效</label>
+    <label class="sound-opt"><input type="checkbox" id="optSpeak" checked> 单词发音</label>
+  </div>
 
   <!-- 主体布局 -->
   <div class="layout">
@@ -352,6 +360,7 @@
 
   <script src="{{ url_for('static', filename='js/api.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/audio.js') }}"></script>
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   <script src="{{ url_for('static', filename='js/game.js') }}"></script>
 </body>

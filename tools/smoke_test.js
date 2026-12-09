@@ -93,7 +93,7 @@ global.fetch = async (url, opts) => {
   return res;
 };
 
-const scripts = ['api.js', 'ui.js', 'main.js', 'game.js']
+const scripts = ['api.js', 'ui.js', 'audio.js', 'main.js', 'game.js']
   .map(f => fs.readFileSync(path.join(ROOT, 'static', 'js', f), 'utf-8'))
   .join('\n;\n');
 
