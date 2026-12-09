@@ -1,11 +1,16 @@
-/* ============ 音频系统：BGM（Web Audio 合成）/ 音效 / 单词发音 ============ */
-/* 全部本地合成，不依赖外链音频文件；浏览器不支持时静默降级。 */
+/* ============ 音频系统：BGM（自定义文件 / Web Audio 合成）/ 音效 / 单词发音 ============ */
+/* 说明：
+   - 若 static/audio/manifest.json 配置了音频文件，优先播放文件（支持淡入淡出）
+   - 否则使用内置合成音乐（我的世界风格氛围曲 / 战斗曲），不依赖任何版权音频
+   - 浏览器不支持时静默降级 */
 const AudioMgr = {
-  ctx: null, master: null, musicBus: null, sfxBus: null,
+  ctx: null, master: null, musicBus: null, sfxBus: null, delay: null, wet: null,
   bgmOn: true, sfxOn: true, speakOn: true,
-  mode: 'none', desired: 'none', seqTimer: null, startTimer: null,
+  mode: 'none', desired: 'none', seqTimer: null, startTimer: null, stopTimer: null,
   step: 0, nextTime: 0, pattern: null, bpm: 72,
   voice: null, loaded: false,
+  bgmFiles: { daily: [], battle: [] }, manifestLoaded: false,
+  currentAudio: null, audioUrl: null, fileIdx: 0,
 
   /* ---------- 偏好 ---------- */
   loadPrefs() {
@@ -44,6 +49,18 @@ const AudioMgr = {
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = 0.8;
       this.sfxBus.connect(this.master);
+      // 轻柔的空间混响（延迟反馈），让钢琴式音符有 MC 的旷野感
+      this.delay = this.ctx.createDelay(1.5);
+      this.delay.delayTime.value = 0.42;
+      this.fb = this.ctx.createGain();
+      this.fb.gain.value = 0.26;
+      this.wet = this.ctx.createGain();
+      this.wet.gain.value = 0.22;
+      this.musicBus.connect(this.delay);
+      this.delay.connect(this.fb);
+      this.fb.connect(this.delay);
+      this.delay.connect(this.wet);
+      this.wet.connect(this.master);
       return true;
     } catch (e) {
       this.ctx = null;
@@ -51,19 +68,41 @@ const AudioMgr = {
     }
   },
 
-  /* ---------- 曲目数据（16 分音符步进） ---------- */
+  /* ---------- BGM 文件清单 ---------- */
+  async loadManifest() {
+    if (this.manifestLoaded) return;
+    this.manifestLoaded = true;
+    let data = null;
+    try {
+      const r = await fetch('/static/audio/manifest.json', { cache: 'no-store' });
+      if (r.ok) data = await r.json();
+    } catch (e) { /* 没有清单则走默认文件名 */ }
+    const manifestOk = !!(data && typeof data === 'object');
+    if (manifestOk) {
+      if (Array.isArray(data.daily)) this.bgmFiles.daily = data.daily.filter(Boolean);
+      if (Array.isArray(data.battle)) this.bgmFiles.battle = data.battle.filter(Boolean);
+    }
+    // 没写清单时才用默认文件名（避免清单里空类别时产生 404）
+    if (!manifestOk) {
+      this.bgmFiles.daily = ['/static/audio/bgm_daily.mp3'];
+      this.bgmFiles.battle = ['/static/audio/bgm_battle.mp3'];
+    }
+  },
+
+  /* ---------- 曲目数据（合成器；我的世界风格：稀疏钢琴 + 长音铺底） ---------- */
   tracks: {
     daily: {
-      bpm: 66, volume: 0.16,
+      bpm: 56, volume: 0.22,
       pattern: [
-        { f: 440, d: 0.9, w: 'triangle', v: 0.32 }, null, null, null,
-        { f: 659.25, d: 0.7, w: 'triangle', v: 0.26 }, null, null, null,
-        { f: 587.33, d: 0.8, w: 'triangle', v: 0.3 }, { f: 110, d: 2.4, w: 'sine', v: 0.5 }, null, null,
-        { f: 523.25, d: 0.7, w: 'triangle', v: 0.26 }, null, null, null,
-        { f: 440, d: 1.0, w: 'triangle', v: 0.3 }, null, null, null,
-        { f: 392, d: 0.7, w: 'triangle', v: 0.26 }, null, null, null,
-        { f: 329.63, d: 0.8, w: 'triangle', v: 0.28 }, { f: 164.81, d: 2.4, w: 'sine', v: 0.4 }, null, null,
-        { f: 293.66, d: 0.7, w: 'triangle', v: 0.24 }, null, null, null,
+        { f: 220, d: 2.6, w: 'triangle', v: 0.3 }, null, null, null, null,
+        { f: 261.63, d: 2.2, w: 'triangle', v: 0.24 }, null, null, null,
+        { f: 329.63, d: 2.4, w: 'triangle', v: 0.26 }, null, null, null,
+        { f: 392, d: 2.0, w: 'triangle', v: 0.22 }, null, null, null,
+        { f: 440, d: 2.8, w: 'triangle', v: 0.28 }, { f: 110, d: 4.4, w: 'sine', v: 0.3 }, null, null,
+        { f: 392, d: 2.2, w: 'triangle', v: 0.22 }, null, null, null,
+        { f: 329.63, d: 2.2, w: 'triangle', v: 0.24 }, null, null, null,
+        { f: 293.66, d: 2.4, w: 'triangle', v: 0.22 }, null, null, null,
+        { f: 523.25, d: 1.6, w: 'sine', v: 0.14 }, null, { f: 82.41, d: 4.4, w: 'sine', v: 0.26 }, null,
       ],
     },
     battle: {
@@ -86,6 +125,7 @@ const AudioMgr = {
     if (mode) this.desired = mode;
     if (!this.bgmOn) { this.stop(0.3); return; }
     if (!this.ensure()) return;
+    if (!this.manifestLoaded) this.loadManifest();
     const fadeSec = fade == null ? 1.0 : fade;
     const now = this.ctx.currentTime;
     this.musicBus.gain.cancelScheduledValues(now);
@@ -100,8 +140,96 @@ const AudioMgr = {
     this.startTimer = setTimeout(() => this.startTrack(target), Math.max(120, fadeSec * 1000));
   },
   startTrack(mode) {
+    if (!this.ctx || !this.bgmOn) return;
+    clearTimeout(this.stopTimer);
+    const decide = () => {
+      const files = this.bgmFiles[mode] || [];
+      // 1) 优先播放自定义音频文件
+      if (files.length && typeof window !== 'undefined' && typeof window.Audio === 'function') {
+        this.startFileTrack(mode, files);
+        return;
+      }
+      // 2) 回退到合成音乐
+      this.startSynthTrack(mode);
+    };
+    if (!this.manifestLoaded) {
+      this.loadManifest().then(decide).catch(decide);
+    } else {
+      decide();
+    }
+  },
+  startFileTrack(mode, files) {
+    let tried = 0;
+    const tryNext = () => {
+      if (tried >= files.length || !this.ctx) {
+        this.startSynthTrack(mode);
+        return;
+      }
+      const url = files[tried];
+      tried++;
+      const audio = new window.Audio();
+      audio.src = url;
+      audio.preload = 'auto';
+      audio.loop = files.length === 1;
+      const cleanup = () => {
+        audio.oncanplaythrough = null;
+        audio.onerror = null;
+      };
+      audio.onerror = () => { cleanup(); audio.src = ''; tryNext(); };
+      audio.oncanplaythrough = () => {
+        cleanup();
+        if (!this.bgmOn || this.desired !== mode) return;
+        try {
+          this.stopAudio();
+          const src = this.ctx.createMediaElementSource(audio);
+          src.connect(this.musicBus);
+          this.audioSrcNode = src;
+          this.currentAudio = audio;
+          this.audioUrl = url;
+          this.fileIdx = tried - 1;
+          this.mode = mode;
+          audio.onended = () => {
+            if (files.length > 1) {
+              this.fileIdx = (this.fileIdx + 1) % files.length;
+              this.playFile(files[this.fileIdx], files.length);
+            }
+          };
+          this.playFile(url, files.length);
+        } catch (e) {
+          tryNext();
+        }
+      };
+    };
+    tryNext();
+  },
+  playFile(url, total) {
+    if (!this.currentAudio) return;
+    const audio = this.currentAudio;
+    audio.src = url;
+    audio.loop = total === 1;
+    const p = audio.play();
+    if (p && p.catch) {
+      p.catch(() => { /* 等待用户交互后再播 */ });
+    }
+    const now = this.ctx.currentTime;
+    this.musicBus.gain.cancelScheduledValues(now);
+    this.musicBus.gain.setValueAtTime(0, now);
+    this.musicBus.gain.linearRampToValueAtTime(0.8, now + 1.4);
+  },
+  stopAudio() {
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.src = '';
+        if (this.audioSrcNode) { this.audioSrcNode.disconnect(); this.audioSrcNode = null; }
+      } catch (e) { /* ignore */ }
+      this.currentAudio = null;
+    }
+  },
+  startSynthTrack(mode) {
     const cfg = this.tracks[mode];
     if (!cfg || !this.ctx || !this.bgmOn) return;
+    this.stopAudio();
     this.mode = mode;
     this.pattern = cfg.pattern;
     this.bpm = cfg.bpm;
@@ -114,7 +242,8 @@ const AudioMgr = {
     this.seqTimer = setInterval(() => this.scheduler(), 80);
   },
   stop(fade) {
-    if (!this.ctx) { this.mode = 'none'; return; }
+    clearTimeout(this.stopTimer);
+    if (!this.ctx) { this.mode = 'none'; this.stopAudio(); return; }
     const fadeSec = fade == null ? 0.8 : fade;
     const now = this.ctx.currentTime;
     this.musicBus.gain.cancelScheduledValues(now);
@@ -123,6 +252,15 @@ const AudioMgr = {
     this.stopSeq();
     clearTimeout(this.startTimer);
     this.mode = 'none';
+    const audio = this.currentAudio;
+    this.stopTimer = setTimeout(() => {
+      if (audio) {
+        try { audio.pause(); audio.src = ''; } catch (e) { /* ignore */ }
+        if (this.audioSrcNode && this.audioSrcNode.disconnect) { this.audioSrcNode.disconnect(); }
+        this.audioSrcNode = null;
+        this.currentAudio = null;
+      }
+    }, fadeSec * 1000 + 120);
   },
   stopSeq() {
     if (this.seqTimer) { clearInterval(this.seqTimer); this.seqTimer = null; }
@@ -153,8 +291,9 @@ const AudioMgr = {
     o.type = type || 'sine';
     o.frequency.setValueAtTime(freq, t);
     if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(20, glide), t + dur);
+    // 钢琴式包络：快速起音 + 长衰减（柔和）
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol || 0.2, t + 0.015);
+    g.gain.linearRampToValueAtTime(vol || 0.2, t + 0.06);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g); g.connect(this.musicBus);
     o.start(t); o.stop(t + dur + 0.05);
@@ -264,5 +403,11 @@ const AudioMgr = {
     else { this.play(this.desired || 'daily', 1.0); }
   },
   setSfx(on) { this.sfxOn = !!on; this.savePrefs(); },
-  setSpeak(on) { this.speakOn = !!on; this.savePrefs(); if (!on && typeof window !== 'undefined' && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } } },
+  setSpeak(on) {
+    this.speakOn = !!on;
+    this.savePrefs();
+    if (!on && typeof window !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+  },
 };

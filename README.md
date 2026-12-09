@@ -46,61 +46,7 @@
 
 > 注意：导入存档会覆盖当前账号的进度；存档不包含密码，无法跨服务器转移登录账号，只转移游戏数据。
 
-## 部署到域名服务器（可选）
 
-> **只租域名还不够**：域名只是「门牌号」，还需要一台能运行 Python 的服务器（或托管平台）来跑程序。
-> 项目已自带生产启动入口与部署配套文件。
-
-### 路线 A：云服务器 / VPS（推荐，完全可控）
-
-1. 购买一台 Linux 云服务器（阿里云/腾讯云/华为云，或海外 Vultr/DigitalOcean 等），装 Python 3.10+
-2. 上传项目（二选一）：
-   - **Git 克隆（推荐）**：`git clone https://gitee.com/romeel/english-web.git /opt/EnglishWeb`（需先在本地 `git push` 最新代码；私有仓库需配置访问令牌或 SSH 密钥）
-   - **scp 上传**：`scp -r D:\EnglishWeb root@服务器IP:/opt/`（上传后得到 `/opt/EnglishWeb`）
-3. 安装依赖（Linux 上 vendor 是 Windows 依赖，装系统包即可，代码会自动回退到系统包）：
-   ```bash
-   cd /opt/EnglishWeb
-   sudo apt install -y python3-venv
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install flask waitress
-   ```
-4. 设置环境变量并启动：
-   ```bash
-   export XIANXIA_SECRET="$(openssl rand -hex 32)"   # 会话密钥，生产必设
-   export XIANXIA_HOST="127.0.0.1"
-   export XIANXIA_PORT="8000"
-   export XIANXIA_HTTPS="1"                          # 走 HTTPS 时开启
-   python3 server.py
-   ```
-5. 用 Nginx 反向代理并配置 HTTPS：参考 [deploy/nginx.conf](deploy/nginx.conf)（含 80→443 跳转、证书示例）
-6. 用 systemd 守护进程防崩溃：参考 [deploy/xianxia.service](deploy/xianxia.service)
-7. 域名 DNS 解析到服务器公网 IP；国内服务器记得完成**域名备案**
-
-> 更新代码：服务器上执行 `cd /opt/EnglishWeb && git pull`，然后 `sudo systemctl restart xianxia`。
-
-### 路线 B：托管平台（省事，无需运维）
-
-Railway / Render / Fly.io 等支持 Python 的平台也可以直接跑：
-- 启动命令填 `python server.py`（或 `python app.py`）
-- 设置环境变量 `XIANXIA_SECRET`、`XIANXIA_HOST=0.0.0.0`、`XIANXIA_PORT=<平台指定端口>`
-- 务必挂载**持久磁盘**并把 `instance/` 放到持久卷上（SQLite 数据不能丢）
-- ⚠️ Vercel / Netlify 这类纯静态/无状态平台**不适合**本游戏（需要常驻 Python 进程 + 持久 SQLite）
-
-### 环境变量说明
-
-| 变量 | 说明 | 默认 |
-| --- | --- | --- |
-| `XIANXIA_HOST` | 监听地址 | `127.0.0.1` |
-| `XIANXIA_PORT` | 监听端口 | `8000`（app.py 为 5000） |
-| `XIANXIA_SECRET` | 会话签名密钥，**生产必须设置** | 内置默认值（仅测试） |
-| `XIANXIA_HTTPS` | 设为 `1` 时 Cookie 走 Secure（HTTPS 部署必开） | 关闭 |
-
-### 生产注意事项
-
-1. 用 Nginx / Caddy 反向代理到 `127.0.0.1:8000`，并配置 HTTPS（Let's Encrypt 免费证书）。
-2. 把 `instance/xianxia.db` 放在持久磁盘上，**不要随代码重新部署覆盖**。
-3. 定期备份 `instance/xianxia.db`（或用个人中心「导出存档」做用户级备份）。
-4. 如用域名 + HTTPS，务必设置 `XIANXIA_SECRET` 和 `XIANXIA_HTTPS=1`。
 
 ## 项目结构
 
@@ -152,8 +98,9 @@ vendor/                 Flask、waitress 及依赖（本地，免安装）
 
 项目内置一套**完全本地合成**的音频系统（`static/js/audio.js`，Web Audio API），不依赖任何外链音频文件，部署到服务器后不会因网络问题失效：
 
-- **日常 BGM**：古风五声音阶氛围音乐（合成器实时演奏，循环播放）
+- **日常 BGM**：我的世界风格氛围曲（柔和稀疏的钢琴式音符 + 长混响，原创合成）
 - **战斗 BGM**：节奏紧张的战斗曲，进入历练/副本/雷劫战斗时切换
+- **自定义 BGM（可选）**：在 `static/audio/` 放入 `bgm_daily.mp3` / `bgm_battle.mp3`（或用 manifest.json 配置多首），游戏会自动优先播放文件（需自有版权/授权音频），详见 [static/audio/README.md](static/audio/README.md)
 - **音乐提前淡出**：切换场景前 1~1.4 秒淡出当前音乐，再淡入新曲目，不会硬切
 - **战斗音效**：开战号角、闪避、受击、答对/答错、胜利、失败、装备掉落、雷劫落雷
 - **单词标准读音**：使用浏览器 TTS（优先 en-US 英文语音），单词出现时自动朗读；**点击单词可重新朗读**
@@ -161,6 +108,7 @@ vendor/                 Flask、waitress 及依赖（本地，免安装）
 - **兼容处理**：浏览器自动播放限制（首次点击后才开始 BGM）、不支持 Web Audio/TTS 的环境静默降级
 
 > 注：读音使用设备自带的语音引擎（Chrome/Edge/Safari 均内置英文语音）。若某台设备没有英文语音包，将回退为浏览器默认语音或静音。
+> 《我的世界》原声带版权归 C418/Mojang 所有，不能随项目分发；如需同类音乐请使用你拥有授权的音源，放入 `static/audio/` 即可自动生效。
 
 ## 主要 API
 
