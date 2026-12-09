@@ -1,8 +1,27 @@
-/* ============ 全局状态与导航、认证、个人中心 ============ */
+/* ============ 我靠修仙考上研究生 · 全局状态与界面 ============ */
 
 const REALM_NAMES = ['炼气期', '筑基期', '金丹期', '元婴期', '化神期', '炼虚期'];
-const THRESHOLDS = [20, 40, 60, 80, 100];   // 各境界突破阈值：炼气20→筑基40→金丹60→元婴80→化神100→炼虚
-const CULTIVATION_MAX = 120;
+const STAGES_PER_REALM = 10;
+
+function stageCost(realm) { return 10 * (realm + 1); }
+function realmTotal(realm) { return stageCost(realm) * STAGES_PER_REALM; }
+function realmStart(realm) { let s = 0; for (let i = 0; i < realm; i++) s += realmTotal(i); return s; }
+function realmShort(name) { return (name || '').replace('期', ''); }
+
+/* 显示用：炼气一阶 / 筑基大圆满 */
+function realmDisplay(user) {
+  if (!user) return '未入道';
+  const stage = user.stage >= 10 ? '大圆满' : user.stage_name;
+  return realmShort(user.realm_name) + stage;
+}
+
+/* 倒计时规则（与后端 config.py 一致）：恒在 6~15 秒之间 */
+function answerSeconds(cultivation, enemyCultivation, mode) {
+  let t;
+  if (mode === 'enemy') t = 15 - enemyCultivation * 0.2;
+  else t = 15 - cultivation * 0.02;
+  return Math.max(6, Math.min(15, Math.round(t * 10) / 10));
+}
 
 const RANDOM_NAMES = [
   '青莲剑客', '紫霄散人', '云隐子', '听风剑', '墨竹居士', '赤霄真人',
@@ -11,48 +30,17 @@ const RANDOM_NAMES = [
 ];
 
 const S = {
-  user: null,          // 登录用户信息
-  category: 'cet4',    // 当前词库
-  difficulty: null,    // 当前难度
-  level: null,         // 当前关卡
-  overview: null,      // 已背单词统计
-  stats: null,         // 词库公开信息
-  levels: null,        // 当前关卡信息
+  user: null,
+  category: 'cet4',
+  trainDifficulty: 'easy',
+  trialDifficulty: 'easy',
+  stats: null,
+  overview: null,
+  levels: null,
+  dungeonInfo: null,
+  equip: null,
+  nav: 'home',
 };
-
-/* ---------- 修为/境界 ---------- */
-function realmName(realm) {
-  return REALM_NAMES[Math.max(0, Math.min(REALM_NAMES.length - 1, realm || 0))];
-}
-
-/* 按修为估算境界（用于敌人等展示） */
-function realmOf(cult) {
-  let idx = 0;
-  for (let i = 0; i < THRESHOLDS.length; i++) if (cult >= THRESHOLDS[i]) idx = i + 1;
-  return realmName(idx);
-}
-
-/* 当前境界内的突破进度（0-100） */
-function realmProgress(cult, realm) {
-  if (realm >= THRESHOLDS.length) return Math.min(100, Math.round((cult / CULTIVATION_MAX) * 100));
-  const lo = realm > 0 ? THRESHOLDS[realm - 1] : 0;
-  const hi = THRESHOLDS[realm];
-  return Math.max(0, Math.min(100, Math.round(((cult - lo) / (hi - lo)) * 100)));
-}
-
-/* 是否已至瓶颈（可引动雷劫） */
-function canBreakthrough() {
-  return !!(S.user && S.user.realm < THRESHOLDS.length &&
-            S.user.cultivation >= THRESHOLDS[S.user.realm]);
-}
-
-/* ---------- 计时规则（与后端 config.py 一致） ---------- */
-function answerSeconds(cultivation, enemyCultivation, mode) {
-  let t;
-  if (mode === 'enemy') t = 15 - enemyCultivation * 0.2;
-  else t = 15 - cultivation * 0.2;
-  return Math.max(6, Math.min(15, Math.round(t * 10) / 10));
-}
 
 /* ---------- 初始化 ---------- */
 document.addEventListener('DOMContentLoaded', init);
@@ -62,33 +50,41 @@ async function init() {
   bindAuth();
   bindProfile();
   bindNameModal();
-  bindHome();
+  bindTrialPanel();
   window.addEventListener('xianxia:needLogin', () => {
     toast('请先登录', '');
     showOverlay('authOverlay');
   });
-
   try {
-    const stats = await httpGet('/api/stats');
-    S.stats = stats;
+    S.stats = await httpGet('/api/stats');
     renderCategoryTabs();
   } catch (e) {
     toast('加载词库信息失败：' + e.message);
   }
   await refreshMe(true);
+  setNav('home');
 }
 
-/* ---------- 顶部导航 ---------- */
+/* ---------- 导航 ---------- */
 function bindNav() {
+  document.getElementById('logoBtn').addEventListener('click', () => setNav('home'));
+  document.querySelectorAll('.side-btn').forEach(btn => {
+    btn.addEventListener('click', () => setNav(btn.dataset.nav));
+  });
+  document.querySelectorAll('.hub-card').forEach(btn => {
+    btn.addEventListener('click', () => setNav(btn.dataset.nav));
+  });
+
   document.getElementById('categoryTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.cat-btn');
     if (!btn) return;
     S.category = btn.dataset.cat;
     renderCategoryTabs();
-    updateHomeStats();
-    if (!document.getElementById('viewLevels').classList.contains('hidden') && S.difficulty) {
-      loadLevels(S.difficulty);
-    }
+    S.dungeonInfo = null;
+    updateHub();
+    if (S.nav === 'train') renderTrainView();
+    if (S.nav === 'dungeon') renderDungeonView();
+    if (S.nav === 'equip') renderEquipView();
   });
 
   document.getElementById('btnProfile').addEventListener('click', () => {
@@ -98,36 +94,53 @@ function bindNav() {
   document.getElementById('btnAuth').addEventListener('click', () => showOverlay('authOverlay'));
   document.getElementById('btnLogout').addEventListener('click', doLogout);
 
-  document.querySelectorAll('.btn-back').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.back;
-      if (target === 'home') showView('viewHome');
-      else if (target === 'difficulty') { S.difficulty = null; showView('viewDifficulty'); }
-      else if (target === 'levels') showView('viewLevels');
+  document.getElementById('btnHomeTribulation').addEventListener('click', async () => {
+    if (!S.user) { showOverlay('authOverlay'); return; }
+    await startTribulation(async () => {
+      await refreshMe();
+      updateHub();
     });
   });
+}
+
+function setNav(name) {
+  S.nav = name;
+  const sidebarNav = (name === 'practice') ? 'train' : name;
+  document.querySelectorAll('.side-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.nav === sidebarNav);
+  });
+  document.querySelectorAll('main.content .view').forEach(v => v.classList.add('hidden'));
+  const map = {
+    home: 'viewHome', train: 'viewTrain', practice: 'viewPractice',
+    trial: 'viewTrial', dungeon: 'viewDungeon', equip: 'viewEquip',
+  };
+  const el = document.getElementById(map[name]);
+  if (el) el.classList.remove('hidden');
+  window.scrollTo({ top: 0 });
+  if (name === 'home') updateHub();
+  if (name === 'train') renderTrainView();
+  if (name === 'trial') renderTrialDiffs();
+  if (name === 'dungeon') renderDungeonView();
+  if (name === 'equip') renderEquipView();
 }
 
 function renderCategoryTabs() {
   const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
   document.querySelectorAll('.cat-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.cat === S.category);
-    if (S.stats) {
-      btn.textContent = labels[btn.dataset.cat];
-      btn.title = `${labels[btn.dataset.cat]}词库（${S.stats.categories[btn.dataset.cat].total} 词）`;
-    }
+    btn.textContent = labels[btn.dataset.cat];
+    if (S.stats) btn.title = `${labels[btn.dataset.cat]}词库（${S.stats.categories[btn.dataset.cat].total} 词）`;
   });
-  document.getElementById('catLabelHome').textContent = labels[S.category];
 }
 
+/* ---------- 用户信息 ---------- */
 function renderUserChip() {
   const chip = document.getElementById('userChip');
   const btnAuth = document.getElementById('btnAuth');
   const btnLogout = document.getElementById('btnLogout');
   if (S.user) {
     const name = S.user.character_name || S.user.username;
-    chip.innerHTML = `🧙 ${esc(name)} <span class="realm-tag">${esc(S.user.realm_name || realmName(S.user.realm))}</span>`;
-    chip.title = `修为 ${S.user.cultivation}`;
+    chip.innerHTML = `🧙 ${esc(name)} <span class="realm-tag">${esc(realmDisplay(S.user))}</span>`;
     btnAuth.classList.add('hidden');
     btnLogout.classList.remove('hidden');
   } else {
@@ -137,22 +150,35 @@ function renderUserChip() {
   }
 }
 
-/* ---------- 用户信息 ---------- */
+function updateTopbar() {
+  renderUserChip();
+  const u = S.user;
+  document.getElementById('chipRealm').textContent = u ? realmDisplay(u) : '未入道';
+  document.getElementById('chipCult').textContent = u
+    ? `修为 ${u.cultivation}/${u.threshold}`
+    : '修为 —';
+  const stats = u && u.battle_stats ? u.battle_stats : null;
+  document.getElementById('chipAtk').textContent = stats ? `🗡️ ${stats.atk}` : '🗡️ —';
+  document.getElementById('chipHp').textContent = stats ? `❤️ ${stats.hp}` : '❤️ —';
+}
+
 async function refreshMe(first) {
   try {
     const data = await httpGet('/api/me');
     if (data.logged_in) {
       S.user = data.user;
-      renderUserChip();
+      updateTopbar();
       await refreshOverview();
-      if (first && !S.user.character_name) {
-        showOverlay('nameOverlay');
-      }
+      await loadEquipData();
+      await ensureDungeonInfo();
+      updateHub();
+      if (first && !S.user.character_name) showOverlay('nameOverlay');
     } else {
       S.user = null;
       S.overview = null;
-      renderUserChip();
-      updateHomeStats();
+      S.equip = null;
+      updateTopbar();
+      updateHub();
     }
   } catch (e) {
     toast('获取用户信息失败：' + e.message);
@@ -160,148 +186,244 @@ async function refreshMe(first) {
 }
 
 async function refreshOverview() {
-  if (!S.user) { S.overview = null; updateHomeStats(); return; }
+  if (!S.user) { S.overview = null; updateHub(); return; }
   try {
     const data = await httpGet('/api/overview');
     S.overview = data.overview;
-    S.user = data.user;
-    renderUserChip();
-    updateHomeStats();
-  } catch (e) { /* 401 已由 api 层处理 */ }
+    if (data.user) S.user = data.user;
+    updateTopbar();
+    updateHub();
+  } catch (e) { /* 401 已处理 */ }
 }
 
-/* ---------- 主页 ---------- */
-function bindHome() {
-  document.getElementById('btnStart').addEventListener('click', async () => {
-    if (!S.user) {
-      toast('请先登录，方能踏入仙途', '');
-      showOverlay('authOverlay');
-      return;
-    }
-    showView('viewDifficulty');
-    await renderDiffGrid();
-  });
-
-  // 主页「渡劫突破」：修为已满时直接引动雷劫
-  document.getElementById('btnHomeTribulation').addEventListener('click', async () => {
-    if (!S.user) { showOverlay('authOverlay'); return; }
-    await startTribulation(async () => {
-      await refreshOverview();
-      updateHomeStats();
-    });
-  });
-}
-
-function updateHomeStats() {
-  const el = document.getElementById('homeLearned');
-  const realmEl = document.getElementById('homeRealm');
-  const wrap = document.getElementById('homeCultWrap');
-  const tribBtn = document.getElementById('btnHomeTribulation');
-  if (!S.user) {
-    el.textContent = '🔒 登录后可见';
-    realmEl.textContent = '未入道';
-    wrap.classList.add('hidden');
-    if (tribBtn) tribBtn.classList.add('hidden');
+/* ---------- 洞府主页 ---------- */
+function updateHub() {
+  const u = S.user;
+  const nameEl = document.getElementById('homeCharName');
+  const stageEl = document.getElementById('homeRealmStage');
+  const btnTrib = document.getElementById('btnHomeTribulation');
+  if (!u) {
+    nameEl.textContent = '未登录';
+    stageEl.textContent = '登录后开始修仙';
+    document.getElementById('hubAtk').textContent = '—';
+    document.getElementById('hubHp').textContent = '—';
+    document.getElementById('homeRealmName').textContent = '炼气期';
+    document.getElementById('homeNextRealm').textContent = '筑基期';
+    document.getElementById('homeCultText').textContent = '修为 0/100';
+    document.getElementById('homeCultFill').style.width = '0%';
+    document.getElementById('homeCultHint').textContent = '登录后开始积累修为';
+    document.getElementById('homeCultHint').classList.remove('warn');
+    document.getElementById('homeLearned').textContent = '🔒';
+    document.getElementById('homeItemCount').textContent = '—';
+    document.getElementById('homeDungeon').textContent = '—';
+    btnTrib.classList.add('hidden');
     return;
   }
-  const cat = S.overview ? S.overview.categories[S.category] : null;
-  if (cat) {
-    el.textContent = `${cat.learned} / ${cat.total}`;
-  } else {
-    el.textContent = '0';
-  }
-  realmEl.textContent = S.user.realm_name || realmName(S.user.realm);
-  wrap.classList.remove('hidden');
-  document.getElementById('homeCultFill').style.width =
-    realmProgress(S.user.cultivation, S.user.realm) + '%';
-  document.getElementById('homeRealmName').textContent = S.user.realm_name || realmName(S.user.realm);
+  nameEl.textContent = u.character_name || u.username;
+  stageEl.textContent = `${realmDisplay(u)} · 修为 ${u.cultivation}/${u.threshold}`;
+  const stats = u.battle_stats || { atk: 0, hp: 0 };
+  document.getElementById('hubAtk').textContent = stats.atk;
+  document.getElementById('hubHp').textContent = stats.hp;
+  document.getElementById('homeRealmName').textContent = realmShort(u.realm_name) + '期';
   document.getElementById('homeNextRealm').textContent =
-    S.user.realm < THRESHOLDS.length ? REALM_NAMES[S.user.realm + 1] : '化境';
-  document.getElementById('homeCultVal').textContent =
-    S.user.realm < THRESHOLDS.length
-      ? `修为 ${S.user.cultivation}/${THRESHOLDS[S.user.realm]}`
-      : `修为 ${S.user.cultivation}`;
-  if (tribBtn) tribBtn.classList.toggle('hidden', !canBreakthrough());
-}
-
-/* ---------- 难度选择 ---------- */
-async function renderDiffGrid() {
-  if (!S.stats) {
-    try { S.stats = await httpGet('/api/stats'); } catch (e) {
-      toast('加载词库信息失败：' + e.message); return;
-    }
-  }
-  const grid = document.getElementById('diffGrid');
-  grid.innerHTML = '';
-  const catLabel = S.stats.categories[S.category].label;
-  document.getElementById('diffCatLabel').textContent = catLabel;
-  const icons = { easy: '🌱', medium: '🔥', hard: '☠️' };
-  const descs = {
-    easy: '适合初入仙途的道友',
-    medium: '稍有根基者可挑战',
-    hard: '九死一生的考验',
-  };
-  for (const [key, diff] of Object.entries(S.stats.difficulties)) {
-    const card = document.createElement('div');
-    card.className = 'diff-card';
-    card.innerHTML = `
-      <div class="diff-icon">${icons[key]}</div>
-      <div class="diff-name">${esc(diff.label)}</div>
-      <div class="diff-words">每关 <b>${diff.words_per_level}</b> 词<br>${descs[key]}</div>`;
-    card.addEventListener('click', () => {
-      S.difficulty = key;
-      showView('viewLevels');
-      loadLevels(key);
-    });
-    grid.appendChild(card);
-  }
-}
-
-/* ---------- 关卡列表 ---------- */
-async function loadLevels(difficulty) {
-  try {
-    const data = await httpGet(`/api/levels?category=${S.category}&difficulty=${difficulty}`);
-    S.levels = data.levels;
-    renderLevelList();
-  } catch (e) {
-    toast('加载关卡失败：' + e.message);
-  }
-}
-
-function renderLevelList() {
-  const list = document.getElementById('levelList');
-  const info = S.levels;
-  list.innerHTML = '';
-  document.getElementById('levelSub').textContent =
-    `${info.difficulty_label} · 共 ${info.total_levels} 关 · 已通 ${info.completed} 关`;
-
-  for (let i = 1; i <= info.total_levels; i++) {
-    const item = document.createElement('div');
-    item.className = 'level-item';
-    let badge, cls = '';
-    if (i <= info.completed) {
-      cls = 'done';
-      badge = '✓ 已通关';
-    } else if (i === info.next_level) {
-      cls = 'current';
-      badge = '⚡ 可挑战';
+    u.realm < REALM_NAMES.length - 1 ? REALM_NAMES[u.realm + 1] : '化境';
+  document.getElementById('homeCultFill').style.width = u.realm_progress + '%';
+  document.getElementById('homeCultText').textContent =
+    `修为 ${u.realm_progress_value}/${u.realm_total}`;
+  const hintEl = document.getElementById('homeCultHint');
+  if (u.can_breakthrough) {
+    hintEl.textContent = '⚡ 已至大圆满，可引动雷劫突破！';
+    hintEl.classList.add('warn');
+    btnTrib.classList.remove('hidden');
+  } else {
+    hintEl.classList.remove('warn');
+    btnTrib.classList.add('hidden');
+    if (u.realm >= REALM_NAMES.length - 1) {
+      hintEl.textContent = '已至化境，修为可继续精进';
     } else {
-      cls = 'locked';
-      badge = '🔒 未解锁';
+      const inStage = u.realm_progress_value - u.stage * u.stage_cost;
+      hintEl.textContent = `距离下一小境界还需 ${Math.max(0, u.stage_cost - inStage)} 修为`;
     }
+  }
+  const cat = S.overview ? S.overview.categories[S.category] : null;
+  document.getElementById('homeLearned').textContent = cat ? `${cat.learned}/${cat.total}` : '—';
+  document.getElementById('homeItemCount').textContent = S.equip ? S.equip.items.length : '—';
+  document.getElementById('homeDungeon').textContent =
+    S.dungeonInfo ? `${S.dungeonInfo.completed}/${S.dungeonInfo.total}` : (S.user ? '—' : '—');
+}
+
+/* ---------- 修炼面板 ---------- */
+function renderTrainView() {
+  const diffRow = document.getElementById('trainDiffs');
+  diffRow.innerHTML = '';
+  const labels = { easy: '简单', medium: '中等', hard: '困难' };
+  for (const [key, diff] of Object.entries(S.stats.difficulties)) {
+    const b = document.createElement('button');
+    b.className = 'pill' + (S.trainDifficulty === key ? ' active' : '');
+    b.textContent = `${diff.label}（${diff.words_per_level}词/关）`;
+    b.addEventListener('click', () => {
+      S.trainDifficulty = key;
+      renderTrainView();
+    });
+    diffRow.appendChild(b);
+  }
+  document.getElementById('trainSub').textContent =
+    `选择关卡，逐词参悟（答对一题 +5 修为，答错错词排到队尾重背）`;
+  loadTrainLevels();
+}
+
+async function loadTrainLevels() {
+  const list = document.getElementById('trainLevelList');
+  list.innerHTML = '<div class="item-empty">正在查看修炼关卡……</div>';
+  try {
+    const data = await httpGet(
+      `/api/levels?category=${S.category}&difficulty=${S.trainDifficulty}`);
+    S.levels = data.levels;
+    const info = data.levels;
+    list.innerHTML = '';
+    for (let i = 1; i <= info.total_levels; i++) {
+      const item = document.createElement('div');
+      item.className = 'level-item';
+      let cls, badge;
+      if (i <= info.completed) { cls = 'done'; badge = '✓ 已通关'; }
+      else if (i === info.next_level) { cls = 'current'; badge = '⚡ 可修炼'; }
+      else { cls = 'locked'; badge = '🔒 未解锁'; }
+      item.classList.add(cls);
+      item.innerHTML = `<div class="lv-num">第 ${i} 关</div><div class="lv-badge">${badge}</div>`;
+      if (cls !== 'locked') item.addEventListener('click', () => startCultivate(i));
+      list.appendChild(item);
+    }
+  } catch (e) {
+    list.innerHTML = `<div class="item-empty">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------- 副本面板 ---------- */
+async function ensureDungeonInfo() {
+  if (S.dungeonInfo && S.dungeonInfo.category === S.category) return S.dungeonInfo;
+  try {
+    const data = await httpGet(`/api/dungeon/list?category=${S.category}`);
+    S.dungeonInfo = data.dungeon;
+    updateHub();
+    return S.dungeonInfo;
+  } catch (e) {
+    toast('加载副本失败：' + e.message);
+    return null;
+  }
+}
+
+async function renderDungeonView() {
+  const list = document.getElementById('dungeonList');
+  const sub = document.getElementById('dungeonSub');
+  list.innerHTML = '<div class="item-empty">正在查看副本……</div>';
+  const info = await ensureDungeonInfo();
+  if (!info) return;
+  sub.textContent = `每副本 ${info.waves} 波守卫 · 已通关 ${info.completed}/${info.total}`;
+  list.innerHTML = '';
+  const maxShow = Math.min(info.total, info.completed + 5);
+  for (let i = 1; i <= maxShow; i++) {
+    const item = document.createElement('div');
+    item.className = 'dungeon-item';
+    let cls, badge;
+    if (i <= info.completed) { cls = 'done'; badge = '✓ 已通关'; }
+    else if (i === info.next) { cls = 'open'; badge = '⚡ 可挑战'; }
+    else { cls = 'locked'; badge = '🔒 未解锁'; }
     item.classList.add(cls);
-    item.innerHTML = `<div class="lv-num">第 ${i} 关</div><div class="lv-badge">${badge}</div>`;
-    if (cls !== 'locked') {
-      item.addEventListener('click', () => openModeSelect(i));
-    }
+    item.innerHTML = `<div class="dg-name">副本 ${i}</div>
+      <div class="dg-sub">${info.waves} 波守卫 · 通关掉落装备</div>
+      <span class="dg-badge">${badge}</span>`;
+    if (cls !== 'locked') item.addEventListener('click', () => startDungeon(i));
     list.appendChild(item);
   }
 }
 
-function openModeSelect(level) {
-  S.level = level;
-  document.getElementById('modeLevelNum').textContent = level;
-  showView('viewMode');
+/* ---------- 装备面板 ---------- */
+async function loadEquipData() {
+  if (!S.user) { S.equip = null; return null; }
+  try {
+    S.equip = await httpGet('/api/equip/list');
+    return S.equip;
+  } catch (e) {
+    S.equip = null;
+    return null;
+  }
+}
+
+async function renderEquipView() {
+  const slotsEl = document.getElementById('equipSlots');
+  const listEl = document.getElementById('itemList');
+  const bonusEl = document.getElementById('equipBonusLine');
+  slotsEl.innerHTML = '';
+  listEl.innerHTML = '<div class="item-empty">正在查看行囊……</div>';
+  const data = await loadEquipData();
+  if (!data) { listEl.innerHTML = '<div class="item-empty">加载失败</div>'; return; }
+  bonusEl.textContent = `攻击加成 +${data.atk_bonus} · 生命加成 +${data.hp_bonus}`;
+
+  const slotOrder = ['weapon', 'armor', 'talisman'];
+  for (const slot of slotOrder) {
+    const meta = data.slots[slot];
+    const item = data.equipped[slot];
+    const div = document.createElement('div');
+    div.className = 'equip-slot' + (item ? ' filled' : '');
+    if (item) {
+      div.innerHTML = `<div class="slot-name">${meta.icon} ${meta.label}</div>
+        <div class="slot-item" style="color:${item.rarity_color}">${esc(item.name)}</div>
+        <div class="slot-stats">${item.atk ? '攻击 +' + item.atk : ''} ${item.hp ? '生命 +' + item.hp : ''}</div>
+        <button class="btn btn-sm" data-unequip="${slot}">卸下</button>`;
+    } else {
+      div.innerHTML = `<div class="slot-name">${meta.icon} ${meta.label}</div>
+        <div class="slot-item" style="color:#5b6478">— 空 —</div>`;
+    }
+    slotsEl.appendChild(div);
+  }
+  slotsEl.querySelectorAll('[data-unequip]').forEach(btn => {
+    btn.addEventListener('click', () => unequipSlot(btn.dataset.unequip));
+  });
+
+  const items = data.items || [];
+  if (!items.length) {
+    listEl.innerHTML = '<div class="item-empty">行囊空空如也，去历练或副本碰碰运气吧</div>';
+    return;
+  }
+  listEl.innerHTML = '';
+  for (const it of items) {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `<span class="item-name" style="color:${it.rarity_color}">${esc(it.name)}</span>
+      <span class="item-slot">${it.slot_label} · ${it.rarity_name}</span>
+      <span class="item-stats">${it.atk ? '🗡️+' + it.atk : ''} ${it.hp ? '❤️+' + it.hp : ''}</span>
+      <span class="item-desc">${esc(it.desc)}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-sm item-btn';
+    btn.textContent = it.equipped ? '已穿戴' : '穿戴';
+    btn.disabled = !!it.equipped;
+    btn.addEventListener('click', () => equipItem(it.id));
+    row.appendChild(btn);
+    listEl.appendChild(row);
+  }
+}
+
+/* ---------- 历练面板 ---------- */
+function bindTrialPanel() {
+  document.getElementById('btnStartTrial').addEventListener('click', () => {
+    if (!S.user) { toast('请先登录', ''); showOverlay('authOverlay'); return; }
+    startTrial();
+  });
+}
+
+function renderTrialDiffs() {
+  const row = document.getElementById('trialDiffs');
+  row.innerHTML = '';
+  for (const [key, diff] of Object.entries(S.stats.difficulties)) {
+    const b = document.createElement('button');
+    b.className = 'pill' + (S.trialDifficulty === key ? ' active' : '');
+    b.textContent = diff.label;
+    b.addEventListener('click', () => {
+      S.trialDifficulty = key;
+      renderTrialDiffs();
+    });
+    row.appendChild(b);
+  }
 }
 
 /* ---------- 认证 ---------- */
@@ -345,10 +467,13 @@ function bindAuth() {
       hideOverlay('authOverlay');
       document.getElementById('authPassword').value = '';
       document.getElementById('authPassword2').value = '';
-      renderUserChip();
+      updateTopbar();
       await refreshOverview();
+      await loadEquipData();
+      updateHub();
       toast(mode === 'register' ? '注册成功，欢迎踏入仙途！' : '欢迎回来，道友！');
       if (!S.user.character_name) showOverlay('nameOverlay');
+      setNav('home');
     } catch (e) {
       errEl.textContent = e.message;
     } finally {
@@ -358,14 +483,14 @@ function bindAuth() {
 }
 
 async function doLogout() {
-  try {
-    await httpPost('/api/logout', {});
-  } catch (e) { /* ignore */ }
+  try { await httpPost('/api/logout', {}); } catch (e) { /* ignore */ }
   S.user = null;
   S.overview = null;
-  renderUserChip();
-  updateHomeStats();
-  showView('viewHome');
+  S.equip = null;
+  S.dungeonInfo = null;
+  updateTopbar();
+  updateHub();
+  setNav('home');
   toast('已退出登录，后会有期');
 }
 
@@ -388,8 +513,8 @@ async function saveName() {
     const data = await httpPost('/api/character', { name });
     S.user = data.user;
     hideOverlay('nameOverlay');
-    renderUserChip();
-    updateHomeStats();
+    updateTopbar();
+    updateHub();
     toast(`道号「${data.character_name}」已定，道途坦荡！`, 'gain');
   } catch (e) {
     toast(e.message);
@@ -398,7 +523,6 @@ async function saveName() {
 
 /* ---------- 个人中心 ---------- */
 let learnedOffset = 0;
-let learnedTotal = 0;
 
 function bindProfile() {
   document.getElementById('btnProfileSaveName').addEventListener('click', async () => {
@@ -407,8 +531,8 @@ function bindProfile() {
     try {
       const data = await httpPost('/api/character', { name });
       S.user = data.user;
-      renderUserChip();
-      updateHomeStats();
+      updateTopbar();
+      updateHub();
       toast('道号已更新');
     } catch (e) { toast(e.message); }
   });
@@ -423,7 +547,6 @@ function bindProfile() {
     loadLearned(false);
   });
 
-  // 存档导出 / 导入
   document.getElementById('btnExportSave').addEventListener('click', exportSave);
   document.getElementById('btnImportSave').addEventListener('click', () => {
     document.getElementById('importFile').click();
@@ -431,7 +554,60 @@ function bindProfile() {
   document.getElementById('importFile').addEventListener('change', importSave);
 }
 
-/* 导出存档（下载 JSON） */
+async function openProfile() {
+  showOverlay('profileOverlay');
+  document.getElementById('profileName').value = S.user.character_name || '';
+  document.getElementById('profileRealm').textContent = realmDisplay(S.user);
+  document.getElementById('profileCult').textContent =
+    `${S.user.cultivation}/${S.user.threshold}`;
+  document.getElementById('profileTotal').textContent = S.overview ? S.overview.total : '—';
+  const cats = document.getElementById('profileCats');
+  cats.innerHTML = '';
+  const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
+  for (const [cat, meta] of Object.entries(S.overview.categories)) {
+    cats.innerHTML += `<span class="cat-stat">${labels[cat]}：<b>${meta.learned}</b>/${meta.total}</span>`;
+  }
+  learnedOffset = 0;
+  loadLearned(false);
+}
+
+async function loadLearned(append) {
+  const q = document.getElementById('learnedSearch').value.trim();
+  const filter = document.getElementById('learnedFilter').value;
+  const list = document.getElementById('learnedList');
+  if (!append) list.innerHTML = '<div class="item-empty">正在查看玉简……</div>';
+  try {
+    const params = new URLSearchParams({ limit: 50, offset: learnedOffset });
+    if (filter) params.set('category', filter);
+    if (q) params.set('q', q);
+    const data = await httpGet('/api/learned?' + params.toString());
+    if (!append) list.innerHTML = '';
+    const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
+    if (data.items.length === 0 && !append) {
+      list.innerHTML = '<div class="item-empty">尚未背下任何单词，快去修炼吧！</div>';
+    } else {
+      for (const w of data.items) {
+        const div = document.createElement('div');
+        div.className = 'learned-item';
+        div.innerHTML = `
+          <span class="lw-cat">${labels[w.category] || w.category}</span>
+          <span class="lw-word">${esc(w.word)}</span>
+          <span class="lw-meaning">${esc(w.meaning)}${w.phonetic ? '<br><span style="color:#a9a38f">/' + esc(w.phonetic) + '/</span>' : ''}</span>
+          <span class="lw-meta">答对 ${w.correct_count} · 答错 ${w.wrong_count}<br>${fmtTime(w.first_at)}</span>`;
+        list.appendChild(div);
+      }
+      learnedOffset += data.items.length;
+    }
+    document.getElementById('learnedMoreWrap').style.display = data.has_more ? 'block' : 'none';
+    document.querySelectorAll('.learned-total-line').forEach(el => el.remove());
+    list.insertAdjacentHTML('beforeend',
+      `<div class="item-empty learned-total-line" style="padding:8px;font-size:12px">共 ${data.total} 词</div>`);
+  } catch (e) {
+    list.innerHTML = `<div class="item-empty">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+/* 导出存档 */
 async function exportSave() {
   try {
     const data = await httpGet('/api/save/export');
@@ -451,7 +627,7 @@ async function exportSave() {
   }
 }
 
-/* 导入存档（覆盖当前账号进度） */
+/* 导入存档 */
 async function importSave(evt) {
   const file = evt.target.files && evt.target.files[0];
   evt.target.value = '';
@@ -461,17 +637,12 @@ async function importSave(evt) {
     const parsed = JSON.parse(text);
     const save = parsed && parsed.save ? parsed.save : parsed;
     const data = await httpPost('/api/save/import', { save });
-    if (data.user) {
-      S.user = data.user;
-      renderUserChip();
-      updateHomeStats();
-      document.getElementById('profileName').value = S.user.character_name || '';
-      document.getElementById('profileRealm').textContent = S.user.realm_name;
-      document.getElementById('profileCult').textContent = S.user.cultivation;
-    }
-    await refreshOverview();
-    learnedOffset = 0;
+    if (data.user) S.user = data.user;
+    await refreshMe();
     await loadLearned(false);
+    document.getElementById('profileName').value = S.user.character_name || '';
+    document.getElementById('profileRealm').textContent = realmDisplay(S.user);
+    document.getElementById('profileCult').textContent = `${S.user.cultivation}/${S.user.threshold}`;
     document.getElementById('profileTotal').textContent = S.overview ? S.overview.total : '—';
     toast('存档导入成功！', 'gain');
   } catch (e) {
@@ -482,65 +653,4 @@ async function importSave(evt) {
 function debounce(fn, ms) {
   let t = null;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-}
-
-async function openProfile() {
-  showOverlay('profileOverlay');
-  document.getElementById('profileName').value = S.user.character_name || '';
-  document.getElementById('profileRealm').textContent = S.user.realm_name || realmName(S.user.realm);
-  document.getElementById('profileCult').textContent =
-    S.user.realm < THRESHOLDS.length
-      ? `${S.user.cultivation}/${THRESHOLDS[S.user.realm]}（瓶颈需渡雷劫）`
-      : `${S.user.cultivation}`;
-  document.getElementById('profileTotal').textContent = S.overview ? S.overview.total : '—';
-  const cats = document.getElementById('profileCats');
-  cats.innerHTML = '';
-  const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
-  for (const [cat, meta] of Object.entries(S.overview.categories)) {
-    cats.innerHTML += `<span class="cat-stat">${labels[cat]}：<b>${meta.learned}</b>/${meta.total}</span>`;
-  }
-  learnedOffset = 0;
-  loadLearned(false);
-}
-
-async function loadLearned(append) {
-  const q = document.getElementById('learnedSearch').value.trim();
-  const filter = document.getElementById('learnedFilter').value;
-  const list = document.getElementById('learnedList');
-  if (!append) {
-    list.innerHTML = '<div class="learned-empty">正在查看玉简……</div>';
-  }
-  try {
-    const params = new URLSearchParams({ limit: 50, offset: learnedOffset });
-    if (filter) params.set('category', filter);
-    if (q) params.set('q', q);
-    const data = await httpGet('/api/learned?' + params.toString());
-    learnedTotal = data.total;
-    if (!append) list.innerHTML = '';
-    if (data.items.length === 0) {
-      if (!append) {
-        list.innerHTML = '<div class="learned-empty">尚未背下任何单词，快去修炼吧！</div>';
-      }
-    } else {
-      const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
-      for (const w of data.items) {
-        const div = document.createElement('div');
-        div.className = 'learned-item';
-        div.innerHTML = `
-          <span class="lw-cat">${labels[w.category] || w.category}</span>
-          <span class="lw-word">${esc(w.word)}</span>
-          <span class="lw-meaning">${esc(w.meaning)}${w.phonetic ? '<br><span style="color:#a9a38f">/' + esc(w.phonetic) + '/</span>' : ''}</span>
-          <span class="lw-meta">答对 ${w.correct_count} · 答错 ${w.wrong_count}<br>${fmtTime(w.first_at)}</span>`;
-        list.appendChild(div);
-      }
-      learnedOffset += data.items.length;
-    }
-    const moreWrap = document.getElementById('learnedMoreWrap');
-    moreWrap.style.display = data.has_more ? 'block' : 'none';
-    document.querySelectorAll('.learned-total-line').forEach(el => el.remove());
-    document.getElementById('learnedList').insertAdjacentHTML('beforeend',
-      `<div class="learned-empty learned-total-line" style="padding:8px;font-size:12px">共 ${data.total} 词</div>`);
-  } catch (e) {
-    list.innerHTML = `<div class="learned-empty">加载失败：${esc(e.message)}</div>`;
-  }
 }

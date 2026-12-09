@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0e1a">
+  <meta name="theme-color" content="#0b0f17">
   <title>我靠修仙考上研究生</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -15,154 +15,203 @@
     <div class="bg-moon"></div>
     <div class="bg-cloud c1"></div>
     <div class="bg-cloud c2"></div>
-    <div class="bg-cloud c3"></div>
     <div class="bg-star" style="left:8%;top:12%"></div>
-    <div class="bg-star" style="left:22%;top:6%"></div>
-    <div class="bg-star" style="left:38%;top:18%"></div>
-    <div class="bg-star" style="left:55%;top:8%"></div>
-    <div class="bg-star" style="left:70%;top:14%"></div>
-    <div class="bg-star" style="left:85%;top:5%"></div>
-    <div class="bg-star" style="left:92%;top:20%"></div>
-    <div class="bg-star" style="left:15%;top:26%"></div>
-    <div class="bg-star" style="left:62%;top:25%"></div>
+    <div class="bg-star" style="left:24%;top:6%"></div>
+    <div class="bg-star" style="left:55%;top:9%"></div>
+    <div class="bg-star" style="left:78%;top:14%"></div>
   </div>
 
-  <!-- 顶部导航 -->
+  <!-- 顶栏 -->
   <header class="topbar">
     <div class="top-left">
-      <div class="logo">☯ 我靠修仙考上研究生</div>
+      <div class="logo" id="logoBtn">☯ 我靠修仙考上研究生</div>
       <div class="category-tabs" id="categoryTabs">
         <button class="cat-btn" data-cat="cet4">四级</button>
         <button class="cat-btn" data-cat="cet6">六级</button>
         <button class="cat-btn" data-cat="kaoyan">考研</button>
       </div>
     </div>
+    <div class="top-mid">
+      <span class="res-chip" id="chipRealm" title="当前境界">炼气期·一阶</span>
+      <span class="res-chip" id="chipCult" title="修为">修为 0/100</span>
+      <span class="res-chip" id="chipAtk" title="攻击力">🗡️ 12</span>
+      <span class="res-chip" id="chipHp" title="生命值">❤️ 100</span>
+    </div>
     <div class="top-right">
       <span class="user-chip" id="userChip">未登录</span>
-      <button class="btn btn-ghost" id="btnProfile">☰ 个人中心</button>
+      <button class="btn btn-ghost" id="btnProfile">☰ 个人</button>
       <button class="btn btn-ghost" id="btnAuth">登录 / 注册</button>
       <button class="btn btn-ghost hidden" id="btnLogout">退出</button>
     </div>
   </header>
 
-  <!-- 主页 -->
-  <main id="viewHome" class="view">
-    <section class="home-center">
-      <h1 class="game-title">我靠修仙考上研究生</h1>
-      <p class="game-subtitle">以词入道 · 以考渡劫 · 以历练证长生</p>
-      <button class="btn-start" id="btnStart">开 始 游 戏</button>
-      <div class="stat-cards">
-        <div class="stat-card" id="cardLearned">
-          <div class="stat-label">已背单词（<span id="catLabelHome">四级</span>）</div>
-          <div class="stat-value" id="homeLearned">🔒 登录后可见</div>
+  <!-- 主体布局 -->
+  <div class="layout">
+    <!-- 侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+      <button class="side-btn active" data-nav="home"><span class="side-icon">🏠</span><span>洞府</span></button>
+      <button class="side-btn" data-nav="train"><span class="side-icon">🧘</span><span>修炼</span></button>
+      <button class="side-btn" data-nav="trial"><span class="side-icon">⚔️</span><span>历练</span></button>
+      <button class="side-btn" data-nav="dungeon"><span class="side-icon">🏯</span><span>副本</span></button>
+      <button class="side-btn" data-nav="equip"><span class="side-icon">🎒</span><span>装备</span></button>
+    </aside>
+
+    <!-- 内容区 -->
+    <main class="content" id="content">
+      <!-- 洞府 -->
+      <section class="view" id="viewHome">
+        <div class="panel hub-panel">
+          <div class="hub-head">
+            <div class="hub-avatar">🧙</div>
+            <div class="hub-title">
+              <h2 id="homeCharName">未登录</h2>
+              <div class="hub-sub" id="homeRealmStage">登录后开始修仙</div>
+            </div>
+            <div class="hub-stats">
+              <span class="hub-stat">🗡️ 攻击 <b id="hubAtk">—</b></span>
+              <span class="hub-stat">❤️ 生命 <b id="hubHp">—</b></span>
+            </div>
+          </div>
+          <div class="hub-progress">
+            <div class="cultivation-label">
+              <span id="homeRealmName">炼气期</span>
+              <span class="rp-arrow">→</span>
+              <span id="homeNextRealm">筑基期</span>
+              <span class="cultivation-num" id="homeCultText">修为 0/100</span>
+            </div>
+            <div class="realm-bar"><div class="realm-fill" id="homeCultFill"></div></div>
+            <div class="hub-hint" id="homeCultHint"></div>
+          </div>
+          <div class="hub-cards">
+            <button class="hub-card" data-nav="train">
+              <span class="hub-card-icon">🧘</span>
+              <span class="hub-card-name">修 炼</span>
+              <span class="hub-card-desc">参悟单词积累修为（主要来源）</span>
+            </button>
+            <button class="hub-card" data-nav="trial">
+              <span class="hub-card-icon">⚔️</span>
+              <span class="hub-card-name">历 练</span>
+              <span class="hub-card-desc">奇遇剧情，有机会获得装备</span>
+            </button>
+            <button class="hub-card" data-nav="dungeon">
+              <span class="hub-card-icon">🏯</span>
+              <span class="hub-card-name">副 本</span>
+              <span class="hub-card-desc">多波次战斗，通关必掉装备</span>
+            </button>
+          </div>
+          <div class="hub-mini">
+            <span class="mini-chip">已背单词 <b id="homeLearned">🔒</b></span>
+            <span class="mini-chip">装备 <b id="homeItemCount">—</b></span>
+            <span class="mini-chip">副本进度 <b id="homeDungeon">—</b></span>
+          </div>
+          <button class="btn btn-trib hidden" id="btnHomeTribulation">⚡ 大圆满 · 渡雷劫</button>
         </div>
-        <div class="stat-card" id="cardRealm">
-          <div class="stat-label">当前境界</div>
-          <div class="stat-value" id="homeRealm">未入道</div>
+      </section>
+
+      <!-- 修炼 -->
+      <section class="view hidden" id="viewTrain">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">🧘 修炼</h2>
+            <span class="panel-sub">参悟单词积累修为 · 答对一题 +5</span>
+          </div>
+          <div class="pill-row" id="trainDiffs"></div>
+          <p class="panel-sub" id="trainSub"></p>
+          <div class="level-list" id="trainLevelList"></div>
         </div>
-      </div>
-      <div class="cultivation-wrap" id="homeCultWrap">
-        <div class="cultivation-label">
-          <span id="homeRealmName">炼气期</span>
-          <span class="rp-arrow">→</span>
-          <span id="homeNextRealm">筑基期</span>
-          <span class="cultivation-num" id="homeCultVal">修为 0/20</span>
+      </section>
+
+      <!-- 修炼练习 -->
+      <section class="view hidden" id="viewPractice">
+        <div class="game-head">
+          <button class="btn btn-back" id="cultExit">← 结束修炼</button>
+          <div class="game-progress">参悟 <span id="cultIdx">0</span>/<span id="cultTotal">10</span></div>
+          <div class="game-cult">修为 <span id="cultVal">0</span></div>
         </div>
-        <div class="cultivation-bar"><div class="cultivation-fill" id="homeCultFill"></div></div>
-        <button class="btn btn-trib hidden" id="btnHomeTribulation">⚡ 渡劫突破</button>
+        <div class="realm-progress" id="cultRealmWrap">
+          <div class="realm-progress-label">
+            <span id="cultRealmNow">炼气期</span>
+            <span class="rp-arrow">→</span>
+            <span id="cultRealmNext">筑基期</span>
+            <span class="realm-progress-num" id="cultProgressNum">0/100</span>
+          </div>
+          <div class="realm-bar"><div class="realm-fill" id="cultProgressFill"></div></div>
+          <div class="realm-progress-hint hidden" id="cultBreakHint">⚡ 大圆满，可引雷劫突破</div>
+        </div>
+        <div class="cult-scene">
+          <div class="cult-aura" id="cultAura">🧘</div>
+          <p class="cult-desc">灵台清明，默诵真言，参悟词中玄机……</p>
+          <div class="word-card" id="cultWord"></div>
+          <div class="word-phonetic" id="cultPhonetic"></div>
+        </div>
+        <div class="options-panel">
+          <div class="countdown"><div class="countdown-fill" id="cultCountdown"></div></div>
+          <div class="options-grid" id="cultOptions"></div>
+        </div>
+        <div class="feedback" id="cultFeedback"></div>
+      </section>
+
+      <!-- 历练 -->
+      <section class="view hidden" id="viewTrial">
+        <div class="panel" id="trialIntro">
+          <div class="panel-head">
+            <h2 class="panel-title">⚔️ 历练</h2>
+            <span class="panel-sub" id="trialSub">下山历练，偶遇奇遇，有几率获得装备</span>
+          </div>
+          <div class="pill-row" id="trialDiffs"></div>
+          <button class="btn btn-primary btn-wide" id="btnStartTrial">开始历练</button>
+        </div>
+        <div id="trialStoryWrap" class="story-wrap hidden">
+          <button class="btn btn-sm trial-abandon" id="trialAbandon1">✕ 放弃历练</button>
+          <div class="story-scroll" id="trialStory"></div>
+          <button class="btn btn-primary" id="trialNext">继 续 ➤</button>
+        </div>
+        <div id="trialHelpWrap" class="help-wrap hidden">
+          <button class="btn btn-sm trial-abandon" id="trialAbandon2">✕ 放弃历练</button>
+          <div class="help-person">🙏</div>
+          <div class="help-bubble" id="helpBubble"></div>
+          <div class="options-panel">
+            <div class="countdown"><div class="countdown-fill" id="helpCountdown"></div></div>
+            <div class="options-grid" id="helpOptions"></div>
+          </div>
+          <div class="feedback" id="helpFeedback"></div>
+        </div>
+      </section>
+
+      <!-- 副本 -->
+      <section class="view hidden" id="viewDungeon">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">🏯 副本</h2>
+            <span class="panel-sub" id="dungeonSub"></span>
+          </div>
+          <div class="dungeon-list" id="dungeonList"></div>
+        </div>
+      </section>
+
+      <!-- 装备 -->
+      <section class="view hidden" id="viewEquip">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">🎒 装备</h2>
+            <span class="panel-sub" id="equipBonusLine"></span>
+          </div>
+          <div class="equip-slots" id="equipSlots"></div>
+          <h3 class="sub-title">背包</h3>
+          <div class="item-list" id="itemList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 战斗弹窗（历练/副本共用） -->
+  <div class="overlay hidden" id="battleOverlay">
+    <div class="modal battle-modal">
+      <div class="battle-head">
+        <span id="battleTitle">战斗</span>
+        <span id="battleWave"></span>
       </div>
-    </section>
-  </main>
-
-  <!-- 难度选择 -->
-  <main id="viewDifficulty" class="view hidden">
-    <div class="panel">
-      <h2 class="panel-title">选择难度</h2>
-      <p class="panel-sub">词库：<span id="diffCatLabel"></span> · 道阻且长，行则将至</p>
-      <div class="diff-grid" id="diffGrid"></div>
-      <button class="btn btn-back" data-back="home">← 返回</button>
-    </div>
-  </main>
-
-  <!-- 关卡列表 -->
-  <main id="viewLevels" class="view hidden">
-    <div class="panel panel-levels">
-      <div class="panel-head">
-        <button class="btn btn-back" data-back="difficulty">← 返回</button>
-        <h2 class="panel-title">关卡</h2>
-        <span class="panel-sub" id="levelSub"></span>
-      </div>
-      <div class="level-list" id="levelList"></div>
-    </div>
-  </main>
-
-  <!-- 玩法模式选择 -->
-  <main id="viewMode" class="view hidden">
-    <div class="panel">
-      <button class="btn btn-back" data-back="levels">← 返回</button>
-      <h2 class="panel-title">第 <span id="modeLevelNum"></span> 关 · 选择修行方式</h2>
-      <div class="mode-grid">
-        <button class="mode-card" id="btnCultivate">
-          <div class="mode-icon">🧘</div>
-          <div class="mode-name">修 炼</div>
-          <div class="mode-desc">静坐参悟，逐词明心<br>每答对一题修为 +2</div>
-        </button>
-        <button class="mode-card" id="btnTrial">
-          <div class="mode-icon">⚔️</div>
-          <div class="mode-name">历 练</div>
-          <div class="mode-desc">下山闯荡，历经奇遇<br>降妖除魔，机缘丰厚</div>
-        </button>
-      </div>
-    </div>
-  </main>
-
-  <!-- 修炼 -->
-  <main id="viewCultivate" class="view hidden">
-    <div class="game-head">
-      <button class="btn btn-back" id="cultExit">✕ 退出修炼</button>
-      <div class="game-progress">参悟 <span id="cultIdx">0</span>/<span id="cultTotal">10</span></div>
-      <div class="game-cult">修为 <span id="cultVal">0</span></div>
-    </div>
-    <!-- 突破进度条 -->
-    <div class="realm-progress" id="cultRealmWrap">
-      <div class="realm-progress-label">
-        <span id="cultRealmNow">炼气期</span>
-        <span class="rp-arrow">→</span>
-        <span id="cultRealmNext">筑基期</span>
-        <span class="realm-progress-num" id="cultProgressNum">0/20</span>
-      </div>
-      <div class="realm-bar"><div class="realm-fill" id="cultProgressFill"></div></div>
-      <div class="realm-progress-hint hidden" id="cultBreakHint">⚡ 瓶颈已至 · 蓄势待发，雷劫将至</div>
-    </div>
-    <div class="cult-scene">
-      <div class="cult-aura" id="cultAura">🧘</div>
-      <p class="cult-desc">灵台清明，默诵真言，参悟词中玄机……</p>
-      <div class="word-card" id="cultWord"></div>
-      <div class="word-phonetic" id="cultPhonetic"></div>
-    </div>
-    <div class="options-panel">
-      <div class="countdown"><div class="countdown-fill" id="cultCountdown"></div></div>
-      <div class="options-grid" id="cultOptions"></div>
-    </div>
-    <div class="feedback" id="cultFeedback"></div>
-  </main>
-
-  <!-- 历练 -->
-  <main id="viewTrial" class="view hidden">
-    <div class="game-head">
-      <button class="btn btn-back" id="trialExit">✕ 退出历练</button>
-      <div class="game-progress">历练 <span id="trialIdx">1</span>/<span id="trialTotal">3</span></div>
-      <div class="game-cult">修为 <span id="trialCultVal">0</span></div>
-    </div>
-
-    <!-- 剧情 -->
-    <div id="trialStoryWrap" class="story-wrap">
-      <div class="story-scroll" id="trialStory"></div>
-      <button class="btn btn-primary" id="trialNext">继 续 ➤</button>
-    </div>
-
-    <!-- 战斗 -->
-    <div id="trialBattleWrap" class="battle-wrap hidden">
+      <button class="btn-close" id="battleClose">✕ 放弃</button>
       <div class="battle-field">
         <div class="fighter enemy">
           <div class="fighter-name" id="enemyName"></div>
@@ -189,18 +238,7 @@
       </div>
       <div class="feedback" id="battleFeedback"></div>
     </div>
-
-    <!-- 帮助他人 -->
-    <div id="trialHelpWrap" class="help-wrap hidden">
-      <div class="help-person">🙏</div>
-      <div class="help-bubble" id="helpBubble"></div>
-      <div class="options-panel">
-        <div class="countdown"><div class="countdown-fill" id="helpCountdown"></div></div>
-        <div class="options-grid" id="helpOptions"></div>
-      </div>
-      <div class="feedback" id="helpFeedback"></div>
-    </div>
-  </main>
+  </div>
 
   <!-- 结算弹窗 -->
   <div class="overlay hidden" id="resultOverlay">
@@ -291,7 +329,7 @@
           <button class="btn btn-sm" id="btnImportSave">📂 导入存档</button>
           <input type="file" id="importFile" accept=".json,application/json" class="hidden">
         </div>
-        <div class="save-note">进度已自动保存在服务器（SQLite），导出存档可用于备份或迁移到其它账号/服务器。</div>
+        <div class="save-note">进度已自动保存在服务器（SQLite），导出存档可用于备份或迁移。</div>
       </div>
       <div class="profile-search">
         <input id="learnedSearch" placeholder="搜索单词或释义…">

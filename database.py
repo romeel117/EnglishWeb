@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SQLite 数据层：用户、词库、背诵记录、关卡进度。"""
+"""SQLite 数据层：用户、词库、背诵记录、关卡进度、装备、副本。"""
 import json
 import os
 import random
@@ -7,7 +7,11 @@ import re
 import sqlite3
 import time
 
-from config import CATEGORIES, CULTIVATION_MAX, DIFFICULTIES, THRESHOLDS
+from config import (CATEGORIES, CULTIVATION_MAX, DIFFICULTIES, EQUIP_SLOTS,
+                    ITEM_TEMPLATES, RARITY_NAMES, RARITY_COLORS,
+                    REALM_NAMES, STAGES_PER_REALM, TRIBULATION_FAIL_LOSS,
+                    dungeon_loot_tier, realm_start, realm_total, stage_cost,
+                    trial_loot_tier)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
@@ -64,6 +68,25 @@ def init_db():
         last_played_level INTEGER DEFAULT 0,
         PRIMARY KEY (user_id, category, difficulty)
     );
+    CREATE TABLE IF NOT EXISTS user_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        slot TEXT NOT NULL,
+        rarity INTEGER NOT NULL,
+        atk INTEGER DEFAULT 0,
+        hp INTEGER DEFAULT 0,
+        desc TEXT DEFAULT '',
+        equipped INTEGER DEFAULT 0,
+        created_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_items_user ON user_items(user_id);
+    CREATE TABLE IF NOT EXISTS dungeon_progress (
+        user_id INTEGER NOT NULL,
+        category TEXT NOT NULL,
+        completed INTEGER DEFAULT 0,
+        PRIMARY KEY (user_id, category)
+    );
     """)
     conn.commit()
     # 旧库迁移：补充 realm 列并按修为推导既有境界
@@ -79,6 +102,14 @@ def init_db():
                 WHEN cultivation >= 20 THEN 1
                 ELSE 0 END""")
         conn.commit()
+    # 修为语义迁移：旧版修为是"境界内进度"，新版是"累计总修为"
+    rows = conn.execute("SELECT id, cultivation, realm FROM users").fetchall()
+    for r in rows:
+        start = realm_start(r["realm"] or 0)
+        if r["cultivation"] < start:
+            conn.execute("UPDATE users SET cultivation=? WHERE id=?",
+                         (start + min(r["cultivation"], realm_total(r["realm"] or 0)), r["id"]))
+    conn.commit()
     conn.close()
     ensure_words_loaded()
 
@@ -166,7 +197,7 @@ def set_character_name(user_id, name):
 
 
 def change_cultivation(user_id, delta):
-    """增减修为。修为在到达当前境界突破阈值后封顶（瓶颈），渡劫成功后方可继续增长。"""
+    """增减修为。修为在到达当前境界大圆满后封顶，渡劫成功后方可继续增长。"""
     conn = get_db()
     try:
         row = conn.execute(
@@ -174,7 +205,7 @@ def change_cultivation(user_id, delta):
         if not row:
             return 0
         realm = row["realm"] or 0
-        cap = CULTIVATION_MAX if realm >= len(THRESHOLDS) else THRESHOLDS[realm]
+        cap = CULTIVATION_MAX if realm >= len(REALM_NAMES) - 1 else realm_start(realm) + realm_total(realm)
         new_val = max(0, min(cap, row["cultivation"] + int(delta)))
         conn.execute("UPDATE users SET cultivation=? WHERE id=?", (new_val, user_id))
         conn.commit()
@@ -191,6 +222,135 @@ def set_realm(user_id, realm):
     finally:
         conn.close()
     return realm
+
+
+# ---------- 装备 ----------
+
+def add_item(user_id, name, slot, rarity, atk, hp, desc):
+    """添加一件装备到背包。"""
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "INSERT INTO user_items(user_id, name, slot, rarity, atk, hp, desc, equipped, created_at) "
+            "VALUES(?,?,?,?,?,?,?,0,?)",
+            (user_id, name, slot, rarity, atk, hp, desc, int(time.time())))
+        conn.commit()
+        return dict(conn.execute(
+            "SELECT * FROM user_items WHERE id=?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+def roll_drop(tier_max):
+    """按品阶上限随机生成一件装备（属性在模板范围内随机）。"""
+    tier = random.randint(max(1, tier_max - 1), tier_max) if tier_max > 1 else 1
+    tier = max(1, min(5, tier))
+    candidates = [t for t in ITEM_TEMPLATES if t["rarity"] == tier]
+    tpl = random.choice(candidates)
+    atk = random.randint(*tpl["atk"])
+    hp = random.randint(*tpl["hp"])
+    return {"name": tpl["name"], "slot": tpl["slot"], "rarity": tier,
+            "atk": atk, "hp": hp, "desc": tpl["desc"]}
+
+
+def get_items(user_id):
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM user_items WHERE user_id=? ORDER BY equipped DESC, rarity DESC, id DESC",
+            (user_id,)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_equipped(user_id):
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM user_items WHERE user_id=? AND equipped=1", (user_id,)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def equipped_bonus(user_id):
+    """已穿戴装备提供的攻击/生命加成。"""
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT slot, SUM(atk) a, SUM(hp) h FROM user_items "
+            "WHERE user_id=? AND equipped=1 GROUP BY slot", (user_id,)).fetchall()
+        atk = sum(r["a"] or 0 for r in rows)
+        hp = sum(r["h"] or 0 for r in rows)
+        return {"atk_bonus": atk, "hp_bonus": hp}
+    finally:
+        conn.close()
+
+
+def equip_item(user_id, item_id):
+    """穿戴装备（同槽位自动替换）。"""
+    conn = get_db()
+    try:
+        item = conn.execute(
+            "SELECT * FROM user_items WHERE id=? AND user_id=?", (item_id, user_id)).fetchone()
+        if not item:
+            return None
+        conn.execute(
+            "UPDATE user_items SET equipped=0 WHERE user_id=? AND slot=?",
+            (user_id, item["slot"]))
+        conn.execute("UPDATE user_items SET equipped=1 WHERE id=?", (item_id,))
+        conn.commit()
+        return dict(item)
+    finally:
+        conn.close()
+
+
+def unequip_item(user_id, slot):
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE user_items SET equipped=0 WHERE user_id=? AND slot=?", (user_id, slot))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+# ---------- 副本 ----------
+
+def get_dungeon_info(user_id, category):
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT completed FROM dungeon_progress WHERE user_id=? AND category=?",
+            (user_id, category)).fetchone()
+        completed = row["completed"] if row else 0
+        total = max(1, (wordbank_size(category) + 9) // 10)  # 每副本按 10 词关切片
+        return {"completed": completed, "next": min(completed + 1, total), "total": total}
+    finally:
+        conn.close()
+
+
+def complete_dungeon(user_id, category, index):
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT completed FROM dungeon_progress WHERE user_id=? AND category=?",
+            (user_id, category)).fetchone()
+        new_completed = max(index, row["completed"] if row else 0)
+        if row:
+            conn.execute(
+                "UPDATE dungeon_progress SET completed=? WHERE user_id=? AND category=?",
+                (new_completed, user_id, category))
+        else:
+            conn.execute(
+                "INSERT INTO dungeon_progress(user_id, category, completed) VALUES(?,?,?)",
+                (user_id, category, new_completed))
+        conn.commit()
+        return get_dungeon_info(user_id, category)
+    finally:
+        conn.close()
 
 
 def get_learned_pool(user_id, limit=None):
@@ -456,6 +616,12 @@ def export_user_data(user_id):
         progress = conn.execute(
             "SELECT category, difficulty, completed_level, last_played_level "
             "FROM progress WHERE user_id=?", (user_id,)).fetchall()
+        items = conn.execute(
+            "SELECT name, slot, rarity, atk, hp, desc, equipped FROM user_items WHERE user_id=?",
+            (user_id,)).fetchall()
+        dungeons = conn.execute(
+            "SELECT category, completed FROM dungeon_progress WHERE user_id=?",
+            (user_id,)).fetchall()
         return {
             "username": user["username"],
             "character_name": user["character_name"] or "",
@@ -467,24 +633,35 @@ def export_user_data(user_id):
             "progress": [{"category": r["category"], "difficulty": r["difficulty"],
                           "completed_level": r["completed_level"],
                           "last_played_level": r["last_played_level"]} for r in progress],
+            "items": [{"name": r["name"], "slot": r["slot"], "rarity": r["rarity"],
+                       "atk": r["atk"], "hp": r["hp"], "desc": r["desc"],
+                       "equipped": r["equipped"]} for r in items],
+            "dungeons": [{"category": r["category"], "completed": r["completed"]}
+                         for r in dungeons],
         }
     finally:
         conn.close()
 
 
 def import_user_data(user_id, data):
-    """用存档覆盖当前用户的修为/境界/词库记录/关卡进度（用户名与密码不变）。"""
+    """用存档覆盖当前用户的修为/境界/词库记录/关卡进度/装备/副本（用户名与密码不变）。"""
     words = data.get("words") or []
     progress = data.get("progress") or []
+    items = data.get("items") or []
+    dungeons = data.get("dungeons") or []
     if not isinstance(words, list) or len(words) > 30000:
         raise ValueError("单词记录数量异常")
     if not isinstance(progress, list) or len(progress) > 200:
         raise ValueError("关卡进度数量异常")
+    if not isinstance(items, list) or len(items) > 2000:
+        raise ValueError("装备数量异常")
+    if not isinstance(dungeons, list) or len(dungeons) > 50:
+        raise ValueError("副本进度数量异常")
 
-    realm = max(0, min(len(THRESHOLDS), int(data.get("realm", 0))))
+    realm = max(0, min(len(REALM_NAMES) - 1, int(data.get("realm", 0))))
     cultivation = max(0, int(data.get("cultivation", 0)))
-    cap = CULTIVATION_MAX if realm >= len(THRESHOLDS) else THRESHOLDS[realm]
-    cultivation = min(cultivation, cap)
+    cap = CULTIVATION_MAX if realm >= len(REALM_NAMES) - 1 else realm_start(realm) + realm_total(realm)
+    cultivation = min(max(cultivation, realm_start(realm)), cap)
     character_name = (data.get("character_name") or "").strip()[:12]
 
     conn = get_db()
@@ -494,6 +671,8 @@ def import_user_data(user_id, data):
             (character_name, cultivation, realm, user_id))
         conn.execute("DELETE FROM user_words WHERE user_id=?", (user_id,))
         conn.execute("DELETE FROM progress WHERE user_id=?", (user_id,))
+        conn.execute("DELETE FROM user_items WHERE user_id=?", (user_id,))
+        conn.execute("DELETE FROM dungeon_progress WHERE user_id=?", (user_id,))
         for w in words:
             if not isinstance(w, dict):
                 continue
@@ -529,6 +708,37 @@ def import_user_data(user_id, data):
                 "INSERT OR REPLACE INTO progress(user_id, category, difficulty, completed_level, last_played_level) "
                 "VALUES(?,?,?,?,?)",
                 (user_id, cat, diff, cl, lp))
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            slot = it.get("slot")
+            name = (it.get("name") or "").strip()[:40]
+            if slot not in EQUIP_SLOTS or not name:
+                continue
+            try:
+                rarity = max(1, min(5, int(it.get("rarity", 1))))
+                atk = max(0, min(999, int(it.get("atk", 0))))
+                hp = max(0, min(9999, int(it.get("hp", 0))))
+            except (TypeError, ValueError):
+                continue
+            conn.execute(
+                "INSERT INTO user_items(user_id, name, slot, rarity, atk, hp, desc, equipped, created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (user_id, name, slot, rarity, atk, hp, (it.get("desc") or "")[:200],
+                 1 if it.get("equipped") else 0, int(time.time())))
+        for d in dungeons:
+            if not isinstance(d, dict):
+                continue
+            cat = d.get("category")
+            if cat not in CATEGORIES:
+                continue
+            try:
+                comp = max(0, min(5000, int(d.get("completed", 0))))
+            except (TypeError, ValueError):
+                continue
+            conn.execute(
+                "INSERT OR REPLACE INTO dungeon_progress(user_id, category, completed) VALUES(?,?,?)",
+                (user_id, cat, comp))
         conn.commit()
     finally:
         conn.close()

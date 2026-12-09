@@ -59,18 +59,27 @@ def login_required(fn):
 
 
 def realm_info(user):
-    """当前境界、突破阈值、是否处于瓶颈（可渡劫）。"""
+    """当前境界、小境界（十阶/大圆满）、突破条件。"""
     realm = user["realm"] or 0
     cult = user["cultivation"]
-    threshold = config.THRESHOLDS[realm] if realm < len(config.THRESHOLDS) else config.CULTIVATION_MAX
+    stage_info = config.realm_stage_info(cult, realm)
+    threshold = (config.realm_start(realm) + config.realm_total(realm))
     return {
         "realm": realm,
-        "realm_name": realm_name(realm),
+        "realm_name": stage_info["realm_name"],
+        "stage": stage_info["stage"],
+        "stage_name": stage_info["stage_name"],
+        "progress": stage_info["progress"],
+        "realm_progress": stage_info["realm_progress"],
+        "realm_progress_value": stage_info["realm_progress_value"],
+        "realm_total": stage_info["realm_total"],
+        "stage_cost": stage_info["stage_cost"],
         "cultivation": cult,
         "threshold": threshold,
-        "can_breakthrough": realm < len(config.THRESHOLDS) and cult >= threshold,
+        "can_breakthrough": stage_info["can_breakthrough"],
         "next_realm_name": (config.REALM_NAMES[realm + 1]
-                            if realm < len(config.THRESHOLDS) else "化境"),
+                            if realm < len(config.REALM_NAMES) - 1 else "化境"),
+        "max_cultivation": config.CULTIVATION_MAX,
     }
 
 
@@ -80,7 +89,36 @@ def user_payload(user):
         "character_name": user["character_name"] or "",
     }
     payload.update(realm_info(user))
+    payload["battle_stats"] = battle_stats_payload(user)
     return payload
+
+
+def battle_stats_payload(user):
+    """主角战斗属性（含装备加成）。"""
+    bonus = db.equipped_bonus(user["id"])
+    stats = config.player_stats(user["cultivation"], bonus["atk_bonus"], bonus["hp_bonus"])
+    return {
+        "hp": stats["hp"],
+        "atk": stats["atk"],
+        "atk_bonus": bonus["atk_bonus"],
+        "hp_bonus": bonus["hp_bonus"],
+    }
+
+
+def player_battle_payload(user):
+    """主角战斗属性（含装备加成）。"""
+    bonus = db.equipped_bonus(session["user_id"])
+    stats = config.player_stats(user["cultivation"], bonus["atk_bonus"], bonus["hp_bonus"])
+    return {
+        "hp": stats["hp"],
+        "atk": stats["atk"],
+        "cultivation": user["cultivation"],
+        "seconds": config.answer_seconds(user["cultivation"], mode="player"),
+        "realm": realm_name(user["realm"]),
+        "realm_index": user["realm"],
+        "atk_bonus": bonus["atk_bonus"],
+        "hp_bonus": bonus["hp_bonus"],
+    }
 
 
 # ---------- 页面 ----------
@@ -260,6 +298,7 @@ def api_answer():
         "cultivation": new_cult,
         "gain": new_cult - old_cult,   # 实际获得的修为（到达瓶颈时为 0）
         "is_new": is_new,
+        "battle_stats": battle_stats_payload(user),
     })
     return jsonify(payload)
 
@@ -313,7 +352,7 @@ HELP_MOCK = [
 ]
 
 
-def make_trial(category, difficulty, level, cultivation, realm):
+def make_trial(category, difficulty, level, cultivation, realm, atk_bonus=0, hp_bonus=0):
     """生成一次历练的事件序列（最后一战为压轴）。"""
     n = TRIAL_EVENT_COUNT.get(difficulty, 3)
     kinds = []
@@ -358,7 +397,7 @@ def make_trial(category, difficulty, level, cultivation, realm):
                 "mock_texts": HELP_MOCK,
             })
 
-    player = config.player_stats(cultivation)
+    player = config.player_stats(cultivation, atk_bonus, hp_bonus)
     return {
         "events": events,
         "total_events": len(events),
@@ -366,7 +405,9 @@ def make_trial(category, difficulty, level, cultivation, realm):
                    "cultivation": cultivation,
                    "seconds": config.answer_seconds(cultivation, mode="player"),
                    "realm": realm_name(realm),
-                   "realm_index": realm},
+                   "realm_index": realm,
+                   "atk_bonus": atk_bonus,
+                   "hp_bonus": hp_bonus},
     }
 
 
@@ -380,7 +421,9 @@ def api_trial_start():
     if category not in config.CATEGORIES or difficulty not in config.DIFFICULTIES:
         return jsonify({"ok": False, "error": "参数错误"}), 400
     user = db.get_user(session["user_id"])
-    trial = make_trial(category, difficulty, level, user["cultivation"], user["realm"] or 0)
+    bonus = db.equipped_bonus(session["user_id"])
+    trial = make_trial(category, difficulty, level, user["cultivation"], user["realm"] or 0,
+                       bonus["atk_bonus"], bonus["hp_bonus"])
     trial["level"] = level
     trial["difficulty"] = difficulty
     trial["category"] = category
@@ -411,16 +454,191 @@ def api_trial_report():
             gain += config.CULTIVATION_PER_CORRECT_BATTLE
 
     if event.get("type") == "battle" and event.get("won"):
-        gain += config.CULTIVATION_BATTLE_WIN
+        gain += config.CULTIVATION_TRIAL_WIN
     elif event.get("type") == "help" and event.get("won"):
-        gain += config.CULTIVATION_HELP_OK
+        gain += config.CULTIVATION_TRIAL_HELP
 
     cultivation = db.change_cultivation(uid, gain)
     user = db.get_user(uid)
     result = realm_info(user)
-    result.update({"ok": True, "cultivation": cultivation, "gain": cultivation - old_cult})
+    result.update({"ok": True, "cultivation": cultivation, "gain": cultivation - old_cult,
+                   "battle_stats": battle_stats_payload(user)})
+
+    # 历练战斗胜利有概率掉落装备
+    drops = []
+    if event.get("type") == "battle" and event.get("won"):
+        if random.random() < config.TRIAL_DROP_CHANCE:
+            drop = db.roll_drop(config.trial_loot_tier(user["realm"] or 0))
+            item = db.add_item(uid, drop["name"], drop["slot"], drop["rarity"],
+                               drop["atk"], drop["hp"], drop["desc"])
+            drops.append(item)
+    result["drops"] = drops
+
     if complete:
         result["levels"] = db.complete_level(uid, category, difficulty, level)
+    return jsonify(result)
+
+
+# ---------- 装备 ----------
+
+def item_payload(item):
+    item = dict(item)
+    item["slot_label"] = config.EQUIP_SLOTS[item["slot"]]["label"]
+    item["rarity_name"] = config.RARITY_NAMES.get(item["rarity"], "凡品")
+    item["rarity_color"] = config.RARITY_COLORS.get(item["rarity"], "#9aa4b2")
+    return item
+
+
+def equip_payload(uid):
+    items = [item_payload(i) for i in db.get_items(uid)]
+    bonus = db.equipped_bonus(uid)
+    return {
+        "items": items,
+        "equipped": {i["slot"]: i for i in items if i.get("equipped")},
+        "atk_bonus": bonus["atk_bonus"],
+        "hp_bonus": bonus["hp_bonus"],
+    }
+
+
+@app.get("/api/equip/list")
+@login_required
+def api_equip_list():
+    payload = equip_payload(session["user_id"])
+    payload.update({"ok": True, "slots": config.EQUIP_SLOTS,
+                    "rarity_names": config.RARITY_NAMES,
+                    "rarity_colors": config.RARITY_COLORS})
+    return jsonify(payload)
+
+
+@app.post("/api/equip/equip")
+@login_required
+def api_equip_equip():
+    data = request.get_json(silent=True) or {}
+    try:
+        item_id = int(data.get("item_id", 0))
+    except (TypeError, ValueError):
+        item_id = 0
+    if not item_id:
+        return jsonify({"ok": False, "error": "参数错误"}), 400
+    item = db.equip_item(session["user_id"], item_id)
+    if not item:
+        return jsonify({"ok": False, "error": "装备不存在"}), 404
+    payload = equip_payload(session["user_id"])
+    payload["ok"] = True
+    return jsonify(payload)
+
+
+@app.post("/api/equip/unequip")
+@login_required
+def api_equip_unequip():
+    data = request.get_json(silent=True) or {}
+    slot = data.get("slot")
+    if slot not in config.EQUIP_SLOTS:
+        return jsonify({"ok": False, "error": "参数错误"}), 400
+    db.unequip_item(session["user_id"], slot)
+    payload = equip_payload(session["user_id"])
+    payload["ok"] = True
+    return jsonify(payload)
+
+
+# ---------- 副本（多波次战斗） ----------
+
+@app.get("/api/dungeon/list")
+@login_required
+def api_dungeon_list():
+    category = request.args.get("category", "cet4")
+    if category not in config.CATEGORIES:
+        return jsonify({"ok": False, "error": "未知词库"}), 400
+    info = db.get_dungeon_info(session["user_id"], category)
+    info["category"] = category
+    info["label"] = config.CATEGORIES[category]["label"]
+    info["waves"] = config.DUNGEON_WAVES
+    return jsonify({"ok": True, "dungeon": info})
+
+
+@app.post("/api/dungeon/start")
+@login_required
+def api_dungeon_start():
+    data = request.get_json(silent=True) or {}
+    category = data.get("category", "cet4")
+    index = max(1, int(data.get("index", 1)))
+    if category not in config.CATEGORIES:
+        return jsonify({"ok": False, "error": "未知词库"}), 400
+    uid = session["user_id"]
+    info = db.get_dungeon_info(uid, category)
+    if index > info["completed"] + 1:
+        return jsonify({"ok": False, "error": "该副本尚未解锁"}), 400
+    index = min(index, info["total"])
+
+    waves = []
+    base = config.enemy_stats(index, "easy")
+    for w in range(1, config.DUNGEON_WAVES + 1):
+        hp = int(base["hp"] * (1 + 0.35 * (w - 1)) * random.uniform(0.95, 1.05))
+        atk = round(base["atk"] * (1 + 0.2 * (w - 1)) * random.uniform(0.95, 1.05), 1)
+        waves.append({
+            "wave": w,
+            "enemy": {
+                "name": f"副本守卫·第{w}波",
+                "hp": hp,
+                "atk": atk,
+                "cultivation": min(config.ENEMY_MAX_CULTIVATION,
+                                   base["cultivation"] + (w - 1) * 3),
+            },
+        })
+    user = db.get_user(uid)
+    player = player_battle_payload(user)
+    return jsonify({"ok": True, "dungeon": {
+        "index": index,
+        "category": category,
+        "total_waves": len(waves),
+        "waves": waves,
+        "player": player,
+        "seconds": player["seconds"],
+    }})
+
+
+@app.post("/api/dungeon/report")
+@login_required
+def api_dungeon_report():
+    data = request.get_json(silent=True) or {}
+    category = data.get("category", "cet4")
+    index = max(1, int(data.get("index", 1)))
+    wave = max(1, int(data.get("wave", 1)))
+    won = bool(data.get("won"))
+    if category not in config.CATEGORIES:
+        return jsonify({"ok": False, "error": "未知词库"}), 400
+
+    uid = session["user_id"]
+    old_cult = db.get_user(uid)["cultivation"]
+    gain = 0
+    drops = []
+    if won:
+        gain += config.CULTIVATION_DUNGEON_WAVE
+        if random.random() < config.DUNGEON_WAVE_DROP_CHANCE:
+            drop = db.roll_drop(config.dungeon_loot_tier(index))
+            drops.append(db.add_item(uid, drop["name"], drop["slot"], drop["rarity"],
+                                     drop["atk"], drop["hp"], drop["desc"]))
+    cleared = False
+    if won and wave >= config.DUNGEON_WAVES:
+        cleared = True
+        gain += config.CULTIVATION_DUNGEON_CLEAR
+        drop = db.roll_drop(config.dungeon_loot_tier(index))
+        drops.append(db.add_item(uid, drop["name"], drop["slot"], drop["rarity"],
+                                 drop["atk"], drop["hp"], drop["desc"]))
+
+    cultivation = db.change_cultivation(uid, gain)
+    user = db.get_user(uid)
+    result = realm_info(user)
+    result.update({
+        "ok": True,
+        "cultivation": cultivation,
+        "gain": cultivation - old_cult,
+        "cleared": cleared,
+        "drops": drops,
+        "battle_stats": battle_stats_payload(user),
+    })
+    if cleared:
+        result["dungeon"] = db.complete_dungeon(uid, category, index)
     return jsonify(result)
 
 
@@ -429,15 +647,16 @@ def api_trial_report():
 @app.post("/api/tribulation/start")
 @login_required
 def api_tribulation_start():
-    """引动雷劫：从已背单词随机抽题，题数/伤害随目标境界提升。"""
+    """引动雷劫：需大圆满方可尝试；从已背单词随机抽题，题数/伤害随目标境界提升。"""
     uid = session["user_id"]
     user = db.get_user(uid)
     realm = user["realm"] or 0
-    if realm >= len(config.THRESHOLDS):
+    if realm >= len(config.REALM_NAMES) - 1:
         return jsonify({"ok": False, "error": "已至炼虚化境，无需再渡雷劫"}), 400
-    threshold = config.THRESHOLDS[realm]
-    if user["cultivation"] < threshold:
-        return jsonify({"ok": False, "error": "修为未满，尚不足以引动雷劫"}), 400
+    info = realm_info(user)
+    if not info["can_breakthrough"]:
+        stage = info["stage_name"]
+        return jsonify({"ok": False, "error": f"当前为{info['realm_name']}{stage}，需修至大圆满方可引动雷劫"}), 400
 
     target = realm + 1
     want = config.TRIBULATION_WORDS[target]
@@ -461,7 +680,8 @@ def api_tribulation_start():
         })
 
     damage = config.TRIBULATION_DAMAGE[target]
-    hp = config.player_stats(user["cultivation"])["hp"]
+    bonus = db.equipped_bonus(uid)
+    hp = config.player_stats(user["cultivation"], bonus["atk_bonus"], bonus["hp_bonus"])["hp"]
     seconds = config.answer_seconds(user["cultivation"], 0, "player")
     state = {
         "questions": questions,
@@ -547,6 +767,7 @@ def api_tribulation_answer():
             "target_realm_name": realm_name(st["target"]),
             "loss": lose,
             "gain": -lose,
+            "battle_stats": battle_stats_payload(user),
         })
         return jsonify(payload)
 
