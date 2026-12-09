@@ -12,7 +12,6 @@
   <div class="bg-layer">
     <div class="bg-mountains"></div>
     <div class="bg-mountains far"></div>
-    <div class="bg-moon"></div>
     <div class="bg-cloud c1"></div>
     <div class="bg-cloud c2"></div>
     <div class="bg-star" style="left:8%;top:12%"></div>
@@ -132,8 +131,9 @@
             <span class="panel-sub">参悟单词积累修为 · 答对一题 +5</span>
           </div>
           <div class="pill-row" id="trainDiffs"></div>
-          <p class="panel-sub" id="trainSub"></p>
-          <div class="level-list" id="trainLevelList"></div>
+          <p class="panel-sub" id="trainSub">选择每次参悟的单词数量</p>
+          <button class="btn btn-primary btn-wide" id="btnStartCultivate">开 始 修 炼</button>
+          <p class="train-note">修炼为自由参悟，不消耗关卡进度；修为修至大圆满后可引动雷劫突破</p>
         </div>
       </section>
 
@@ -194,14 +194,15 @@
         </div>
       </section>
 
-      <!-- 副本 -->
+      <!-- 副本（关卡模式） -->
       <section class="view hidden" id="viewDungeon">
         <div class="panel">
           <div class="panel-head">
             <h2 class="panel-title">🏯 副本</h2>
             <span class="panel-sub" id="dungeonSub"></span>
           </div>
-          <div class="dungeon-list" id="dungeonList"></div>
+          <div class="pill-row" id="dungeonDiffs"></div>
+          <div class="level-list" id="dungeonList"></div>
         </div>
       </section>
 

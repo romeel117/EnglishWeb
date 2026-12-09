@@ -254,8 +254,16 @@ def api_quiz():
     mode = request.args.get("mode", "cultivate")
     count = min(60, max(1, int(request.args.get("count", 10))))
     exclude = [w for w in (request.args.get("exclude") or "").split(",") if w]
-    if category not in config.CATEGORIES:
-        return jsonify({"ok": False, "error": "未知词库"}), 400
+    if category not in config.CATEGORIES or difficulty not in config.DIFFICULTIES:
+        return jsonify({"ok": False, "error": "参数错误"}), 400
+
+    # 自由修炼：从整个词库随机抽词，按难度决定题量
+    if mode == "practice":
+        pool = db.random_words(category, count * 3 + len(exclude), exclude)
+        questions = db.make_questions(category, pool, exclude=exclude, count=count)
+        user = db.get_user(session["user_id"])
+        return jsonify({"ok": True, "questions": questions, "mode": mode,
+                        "seconds": config.answer_seconds(user["cultivation"], mode="cultivate")})
 
     pool = db.level_words(category, difficulty, level)
     if mode == "cultivate":
@@ -541,17 +549,22 @@ def api_equip_unequip():
     return jsonify(payload)
 
 
-# ---------- 副本（多波次战斗） ----------
+# ---------- 副本（多波次战斗 · 关卡模式） ----------
 
 @app.get("/api/dungeon/list")
 @login_required
 def api_dungeon_list():
     category = request.args.get("category", "cet4")
+    difficulty = request.args.get("difficulty", "easy")
     if category not in config.CATEGORIES:
         return jsonify({"ok": False, "error": "未知词库"}), 400
-    info = db.get_dungeon_info(session["user_id"], category)
+    if difficulty not in config.DIFFICULTIES:
+        return jsonify({"ok": False, "error": "未知难度"}), 400
+    info = db.get_dungeon_info(session["user_id"], category, difficulty)
     info["category"] = category
     info["label"] = config.CATEGORIES[category]["label"]
+    info["difficulty_label"] = config.DIFFICULTIES[difficulty]["label"]
+    info["words_per_level"] = config.DIFFICULTIES[difficulty]["words_per_level"]
     info["waves"] = config.DUNGEON_WAVES
     return jsonify({"ok": True, "dungeon": info})
 
@@ -561,24 +574,25 @@ def api_dungeon_list():
 def api_dungeon_start():
     data = request.get_json(silent=True) or {}
     category = data.get("category", "cet4")
+    difficulty = data.get("difficulty", "easy")
     index = max(1, int(data.get("index", 1)))
-    if category not in config.CATEGORIES:
-        return jsonify({"ok": False, "error": "未知词库"}), 400
+    if category not in config.CATEGORIES or difficulty not in config.DIFFICULTIES:
+        return jsonify({"ok": False, "error": "参数错误"}), 400
     uid = session["user_id"]
-    info = db.get_dungeon_info(uid, category)
+    info = db.get_dungeon_info(uid, category, difficulty)
     if index > info["completed"] + 1:
-        return jsonify({"ok": False, "error": "该副本尚未解锁"}), 400
+        return jsonify({"ok": False, "error": "该关卡尚未解锁"}), 400
     index = min(index, info["total"])
 
     waves = []
-    base = config.enemy_stats(index, "easy")
+    base = config.enemy_stats(index, difficulty)
     for w in range(1, config.DUNGEON_WAVES + 1):
         hp = int(base["hp"] * (1 + 0.35 * (w - 1)) * random.uniform(0.95, 1.05))
         atk = round(base["atk"] * (1 + 0.2 * (w - 1)) * random.uniform(0.95, 1.05), 1)
         waves.append({
             "wave": w,
             "enemy": {
-                "name": f"副本守卫·第{w}波",
+                "name": f"关卡守卫·第{w}波",
                 "hp": hp,
                 "atk": atk,
                 "cultivation": min(config.ENEMY_MAX_CULTIVATION,
@@ -590,6 +604,7 @@ def api_dungeon_start():
     return jsonify({"ok": True, "dungeon": {
         "index": index,
         "category": category,
+        "difficulty": difficulty,
         "total_waves": len(waves),
         "waves": waves,
         "player": player,
@@ -602,11 +617,12 @@ def api_dungeon_start():
 def api_dungeon_report():
     data = request.get_json(silent=True) or {}
     category = data.get("category", "cet4")
+    difficulty = data.get("difficulty", "easy")
     index = max(1, int(data.get("index", 1)))
     wave = max(1, int(data.get("wave", 1)))
     won = bool(data.get("won"))
-    if category not in config.CATEGORIES:
-        return jsonify({"ok": False, "error": "未知词库"}), 400
+    if category not in config.CATEGORIES or difficulty not in config.DIFFICULTIES:
+        return jsonify({"ok": False, "error": "参数错误"}), 400
 
     uid = session["user_id"]
     old_cult = db.get_user(uid)["cultivation"]
@@ -638,7 +654,7 @@ def api_dungeon_report():
         "battle_stats": battle_stats_payload(user),
     })
     if cleared:
-        result["dungeon"] = db.complete_dungeon(uid, category, index)
+        result["dungeon"] = db.complete_dungeon(uid, category, difficulty, index)
     return jsonify(result)
 
 

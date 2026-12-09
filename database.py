@@ -84,8 +84,9 @@ def init_db():
     CREATE TABLE IF NOT EXISTS dungeon_progress (
         user_id INTEGER NOT NULL,
         category TEXT NOT NULL,
+        difficulty TEXT NOT NULL DEFAULT 'easy',
         completed INTEGER DEFAULT 0,
-        PRIMARY KEY (user_id, category)
+        PRIMARY KEY (user_id, category, difficulty)
     );
     """)
     conn.commit()
@@ -101,6 +102,18 @@ def init_db():
                 WHEN cultivation >= 40 THEN 2
                 WHEN cultivation >= 20 THEN 1
                 ELSE 0 END""")
+        conn.commit()
+    # 副本进度迁移：旧表无 difficulty 列 → 重建并保留 easy 进度
+    dcols = [r["name"] for r in conn.execute("PRAGMA table_info(dungeon_progress)").fetchall()]
+    if dcols and "difficulty" not in dcols:
+        conn.execute("ALTER TABLE dungeon_progress RENAME TO dungeon_progress_old")
+        conn.execute("""CREATE TABLE dungeon_progress (
+            user_id INTEGER NOT NULL, category TEXT NOT NULL,
+            difficulty TEXT NOT NULL DEFAULT 'easy', completed INTEGER DEFAULT 0,
+            PRIMARY KEY (user_id, category, difficulty))""")
+        conn.execute("INSERT OR IGNORE INTO dungeon_progress(user_id, category, difficulty, completed) "
+                     "SELECT user_id, category, 'easy', completed FROM dungeon_progress_old")
+        conn.execute("DROP TABLE dungeon_progress_old")
         conn.commit()
     # 修为语义迁移：旧版修为是"境界内进度"，新版是"累计总修为"
     rows = conn.execute("SELECT id, cultivation, realm FROM users").fetchall()
@@ -319,36 +332,57 @@ def unequip_item(user_id, slot):
 
 # ---------- 副本 ----------
 
-def get_dungeon_info(user_id, category):
+def get_dungeon_info(user_id, category, difficulty="easy"):
     conn = get_db()
     try:
         row = conn.execute(
-            "SELECT completed FROM dungeon_progress WHERE user_id=? AND category=?",
-            (user_id, category)).fetchone()
+            "SELECT completed FROM dungeon_progress WHERE user_id=? AND category=? AND difficulty=?",
+            (user_id, category, difficulty)).fetchone()
         completed = row["completed"] if row else 0
-        total = max(1, (wordbank_size(category) + 9) // 10)  # 每副本按 10 词关切片
-        return {"completed": completed, "next": min(completed + 1, total), "total": total}
+        size = DIFFICULTIES.get(difficulty, DIFFICULTIES["easy"])["words_per_level"]
+        total = max(1, (wordbank_size(category) + size - 1) // size)
+        return {"completed": completed, "next": min(completed + 1, total), "total": total,
+                "difficulty": difficulty}
     finally:
         conn.close()
 
 
-def complete_dungeon(user_id, category, index):
+def complete_dungeon(user_id, category, difficulty, index):
     conn = get_db()
     try:
         row = conn.execute(
-            "SELECT completed FROM dungeon_progress WHERE user_id=? AND category=?",
-            (user_id, category)).fetchone()
+            "SELECT completed FROM dungeon_progress WHERE user_id=? AND category=? AND difficulty=?",
+            (user_id, category, difficulty)).fetchone()
         new_completed = max(index, row["completed"] if row else 0)
         if row:
             conn.execute(
-                "UPDATE dungeon_progress SET completed=? WHERE user_id=? AND category=?",
-                (new_completed, user_id, category))
+                "UPDATE dungeon_progress SET completed=? WHERE user_id=? AND category=? AND difficulty=?",
+                (new_completed, user_id, category, difficulty))
         else:
             conn.execute(
-                "INSERT INTO dungeon_progress(user_id, category, completed) VALUES(?,?,?)",
-                (user_id, category, new_completed))
+                "INSERT INTO dungeon_progress(user_id, category, difficulty, completed) VALUES(?,?,?,?)",
+                (user_id, category, difficulty, new_completed))
         conn.commit()
-        return get_dungeon_info(user_id, category)
+        return get_dungeon_info(user_id, category, difficulty)
+    finally:
+        conn.close()
+
+
+def random_words(category, limit=10, exclude=None):
+    """从整个词库随机抽词（供自由修炼使用）。"""
+    conn = get_db()
+    try:
+        sql = "SELECT word, meaning, phonetic FROM words WHERE category=?"
+        params = [category]
+        if exclude:
+            placeholders = ",".join("?" * len(exclude))
+            sql += f" AND word NOT IN ({placeholders})"
+            params += list(exclude)
+        sql += " ORDER BY RANDOM() LIMIT ?"
+        params.append(limit)
+        rows = conn.execute(sql, params).fetchall()
+        return [{"word": r["word"], "meaning": r["meaning"], "phonetic": r["phonetic"]}
+                for r in rows]
     finally:
         conn.close()
 
@@ -620,7 +654,7 @@ def export_user_data(user_id):
             "SELECT name, slot, rarity, atk, hp, desc, equipped FROM user_items WHERE user_id=?",
             (user_id,)).fetchall()
         dungeons = conn.execute(
-            "SELECT category, completed FROM dungeon_progress WHERE user_id=?",
+            "SELECT category, difficulty, completed FROM dungeon_progress WHERE user_id=?",
             (user_id,)).fetchall()
         return {
             "username": user["username"],
@@ -636,8 +670,8 @@ def export_user_data(user_id):
             "items": [{"name": r["name"], "slot": r["slot"], "rarity": r["rarity"],
                        "atk": r["atk"], "hp": r["hp"], "desc": r["desc"],
                        "equipped": r["equipped"]} for r in items],
-            "dungeons": [{"category": r["category"], "completed": r["completed"]}
-                         for r in dungeons],
+            "dungeons": [{"category": r["category"], "difficulty": r["difficulty"],
+                          "completed": r["completed"]} for r in dungeons],
         }
     finally:
         conn.close()
@@ -730,15 +764,17 @@ def import_user_data(user_id, data):
             if not isinstance(d, dict):
                 continue
             cat = d.get("category")
-            if cat not in CATEGORIES:
+            diff = d.get("difficulty") or "easy"
+            if cat not in CATEGORIES or diff not in DIFFICULTIES:
                 continue
             try:
                 comp = max(0, min(5000, int(d.get("completed", 0))))
             except (TypeError, ValueError):
                 continue
             conn.execute(
-                "INSERT OR REPLACE INTO dungeon_progress(user_id, category, completed) VALUES(?,?,?)",
-                (user_id, cat, comp))
+                "INSERT OR REPLACE INTO dungeon_progress(user_id, category, difficulty, completed) "
+                "VALUES(?,?,?,?)",
+                (user_id, cat, diff, comp))
         conn.commit()
     finally:
         conn.close()

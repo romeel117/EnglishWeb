@@ -142,12 +142,11 @@ const driver = `
     assert(String(e.message).includes('大圆满'), 'gating message: ' + e.message);
   }
 
-  // 4) 修炼：第 1 关 10 词全对 → 修为 +50
+  // 4) 修炼：自由参悟（无关卡），10 词全对 → 修为 +50
   setNav('train');
-  await waitFor(() => document.getElementById('trainLevelList').children.length > 0);
-  assert(S.levels && S.levels.total_levels > 0, 'train levels loaded');
-  await startCultivate(1);
-  assert(Cult.questions.length === 10, 'pair 10 questions');
+  assert(document.getElementById('trainDiffs').children.length >= 3, 'train difficulty pills');
+  await startCultivate();
+  assert(Cult.questions.length === 10, 'practice 10 questions');
   for (let i = 0; i < Cult.questions.length; i++) {
     await onCultivateAnswer(Cult.questions[i].correct_index);
   }
@@ -160,13 +159,13 @@ const driver = `
     'realm progress 50/100, got ' + document.getElementById('cultProgressNum').textContent);
   clickResultOk();
   await sleep(700);
-  assert(S.levels.completed === 1, 'level 1 completed');
-  log('cultivate ok. cult 50, stage', S.user.stage_name, 'realm progress 50/100');
+  log('cultivate (free practice) ok. cult 50, stage', S.user.stage_name);
 
-  // 5) 副本：3 波战斗 → 通关 + 掉落
+  // 5) 副本（关卡模式）：第 1 关 3 波战斗 → 通关 + 掉落
   setNav('dungeon');
   await waitFor(() => document.getElementById('dungeonList').children.length > 0);
   assert(S.dungeonInfo && S.dungeonInfo.total > 0, 'dungeon info');
+  assert(document.getElementById('dungeonDiffs').children.length >= 3, 'dungeon difficulty pills');
   await startDungeon(1);
   assert(Battle.active, 'dungeon battle active');
   assert(Dun.waves.length === 3, '3 waves');

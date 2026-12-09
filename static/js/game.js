@@ -68,14 +68,15 @@ function makeRetryQuestion(q) {
   };
 }
 
-async function startCultivate(level) {
+async function startCultivate() {
   try {
+    const size = S.stats.difficulties[S.trainDifficulty].words_per_level;
     const data = await httpGet(
-      `/api/quiz?category=${S.category}&difficulty=${S.trainDifficulty}&level=${level}&mode=cultivate`);
-    if (!data.questions.length) { toast('本关无单词'); return; }
+      `/api/quiz?category=${S.category}&difficulty=${S.trainDifficulty}&mode=practice&count=${size}`);
+    if (!data.questions.length) { toast('词库暂无单词'); return; }
     Cult.questions = data.questions;
     Cult.idx = 0;
-    Cult.level = level;
+    Cult.level = null;
     Cult.levelWordCount = data.questions.length;
     Cult.mastered = new Set();
     Cult.correctTotal = 0;
@@ -197,20 +198,12 @@ async function onCultivateAnswer(choice) {
 }
 
 async function finishCultivate() {
-  let completed = false;
-  try {
-    const data = await httpPost('/api/complete', {
-      category: S.category, difficulty: S.trainDifficulty, level: Cult.level,
-    });
-    S.levels = data.levels;
-    completed = true;
-  } catch (e) { /* ignore */ }
   const icon = Cult.wrongTotal === 0 ? '🏆' : '📜';
   showResult(icon, '修炼结束',
-    `本关参悟 <b>${Cult.mastered.size}/${Cult.levelWordCount}</b> 词，` +
+    `本次参悟 <b>${Cult.mastered.size}/${Cult.levelWordCount}</b> 词，` +
     `答对 <b>${Cult.correctTotal}</b> 次、答错 <b>${Cult.wrongTotal}</b> 次，` +
     `共得修为 <b>+${Cult.gainTotal}</b>。<br>` +
-    (completed ? `第 <b>${Cult.level}</b> 关已通关，下一关已解锁！` : ''),
+    `修炼为自由参悟，关卡进度请前往副本挑战。`,
     async () => {
       await refreshMe();
       setNav('train');
@@ -673,34 +666,38 @@ async function advanceTrial() {
   showTrialEvent();
 }
 
-/* ---------- 副本 ---------- */
-const Dun = { index: 1, waves: [], waveIdx: 0, player: null, category: 'cet4', ended: false };
+/* ---------- 副本（关卡模式） ---------- */
+const Dun = { index: 1, waves: [], waveIdx: 0, player: null,
+  category: 'cet4', difficulty: 'easy', ended: false };
 
 async function startDungeon(index) {
   try {
-    const data = await httpPost('/api/dungeon/start', { category: S.category, index });
+    const data = await httpPost('/api/dungeon/start', {
+      category: S.category, difficulty: S.dungeonDifficulty, index,
+    });
     Dun.index = data.dungeon.index;
     Dun.waves = data.dungeon.waves;
     Dun.waveIdx = 0;
     Dun.player = data.dungeon.player;
     Dun.category = S.category;
+    Dun.difficulty = S.dungeonDifficulty;
     Dun.ended = false;
     setNav('dungeon');
     openDungeonWave();
   } catch (e) {
-    toast('副本开启失败：' + e.message);
+    toast('关卡开启失败：' + e.message);
   }
 }
 
 function openDungeonWave() {
   const wave = Dun.waves[Dun.waveIdx];
   openBattle({
-    title: `副本 ${Dun.index}`,
+    title: `第 ${Dun.index} 关 · 副本`,
     waveText: `第 ${Dun.waveIdx + 1}/${Dun.waves.length} 波`,
     avatar: '🐉',
     enemy: wave.enemy,
     player: { hp: Dun.player.hp, atk: Dun.player.atk },
-    quiz: { category: Dun.category, difficulty: 'easy', level: Dun.index },
+    quiz: { category: Dun.category, difficulty: Dun.difficulty, level: Dun.index },
     onWin: () => dungeonWaveWon(),
     onLose: () => dungeonWaveLost(),
   });
@@ -711,7 +708,8 @@ async function dungeonWaveWon() {
   let resp = null;
   try {
     resp = await httpPost('/api/dungeon/report', {
-      category: Dun.category, index: Dun.index, wave: Dun.waveIdx + 1, won: true,
+      category: Dun.category, difficulty: Dun.difficulty,
+      index: Dun.index, wave: Dun.waveIdx + 1, won: true,
     });
     applyUserResp(resp);
   } catch (e) { /* ignore */ }
@@ -729,10 +727,11 @@ async function dungeonWaveLost() {
   Dun.ended = true;
   try {
     await httpPost('/api/dungeon/report', {
-      category: Dun.category, index: Dun.index, wave: Dun.waveIdx + 1, won: false,
+      category: Dun.category, difficulty: Dun.difficulty,
+      index: Dun.index, wave: Dun.waveIdx + 1, won: false,
     });
   } catch (e) { /* ignore */ }
-  showResult('💀', '副本挑战失败',
+  showResult('💀', `第 ${Dun.index} 关挑战失败`,
     `你在第 ${Dun.waveIdx + 1} 波被守卫击败，休整后可以再来挑战。<br>已获得的修为与装备均已保存。`,
     async () => {
       await refreshMe();
@@ -748,8 +747,8 @@ async function dungeonComplete(resp) {
   const dropHtml = drops.length
     ? `<br>🎁 获得装备：<b style="color:${drops[0].rarity_color || '#f0d77b'}">${drops.map(d => esc(d.name)).join('、')}</b>`
     : '';
-  showResult('🏆', `副本 ${Dun.index} 通关！`,
-    `获得修为 <b>+${resp.gain}</b>。<br>本副本已通关，下一副本已解锁。${dropHtml}`,
+  showResult('🏆', `第 ${Dun.index} 关通关！`,
+    `获得修为 <b>+${resp.gain}</b>。<br>本关已通关，下一关已解锁。${dropHtml}`,
     async () => {
       await refreshMe();
       setNav('dungeon');

@@ -53,12 +53,6 @@ body {
   clip-path: polygon(0 80%, 12% 55%, 24% 70%, 38% 44%, 52% 68%, 66% 50%, 80% 72%, 92% 56%, 100% 66%, 100% 100%, 0 100%);
 }
 
-.bg-moon {
-  position: absolute; top: 9%; right: 11%; width: 90px; height: 90px; border-radius: 50%;
-  background: radial-gradient(circle at 38% 35%, #fdf6d8 0%, #e8d9a0 55%, #cfc088 100%);
-  box-shadow: 0 0 40px 12px rgba(240, 224, 160, 0.25);
-}
-
 .bg-cloud {
   position: absolute; height: 46px; width: 240px; border-radius: 60px;
   background: linear-gradient(180deg, rgba(190, 200, 230, 0.16), rgba(120, 140, 190, 0.05));
@@ -308,6 +302,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .hub-meta b { color: var(--ink); font-weight: 600; margin-left: 2px; }
 .hub-panel .btn-trib { margin-top: 12px; width: auto; align-self: flex-start; }
+.train-note {
+  width: 100%; text-align: center; font-size: 11px; color: var(--ink-dim);
+  margin-top: 12px; line-height: 1.6;
+}
+#btnStartCultivate { max-width: 340px; }
 
 /* ---------- 难度/选项胶囊 ---------- */
 .pill-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }

@@ -34,12 +34,14 @@ const S = {
   category: 'cet4',
   trainDifficulty: 'easy',
   trialDifficulty: 'easy',
+  dungeonDifficulty: 'easy',
   stats: null,
   overview: null,
   levels: null,
   dungeonInfo: null,
   equip: null,
   nav: 'home',
+  pendingStart: false,
 };
 
 /* ---------- 初始化 ---------- */
@@ -51,6 +53,7 @@ async function init() {
   bindProfile();
   bindNameModal();
   bindTrialPanel();
+  bindTrainPanel();
   bindSound();
   bindStartScreen();
   window.addEventListener('xianxia:needLogin', () => {
@@ -365,15 +368,20 @@ function updateHub() {
     S.dungeonInfo ? `${S.dungeonInfo.completed}/${S.dungeonInfo.total}` : (S.user ? '—' : '—');
 }
 
-/* ---------- 修炼面板 ---------- */
+/* ---------- 修炼面板（自由修炼，无关卡） ---------- */
+function bindTrainPanel() {
+  document.getElementById('btnStartCultivate').addEventListener('click', () => {
+    if (!S.user) { toast('请先登录', ''); showOverlay('authOverlay'); return; }
+    startCultivate();
+  });
+}
 function renderTrainView() {
   const diffRow = document.getElementById('trainDiffs');
   diffRow.innerHTML = '';
-  const labels = { easy: '简单', medium: '中等', hard: '困难' };
   for (const [key, diff] of Object.entries(S.stats.difficulties)) {
     const b = document.createElement('button');
     b.className = 'pill' + (S.trainDifficulty === key ? ' active' : '');
-    b.textContent = `${diff.label}（${diff.words_per_level}词/关）`;
+    b.textContent = `${diff.label}（${diff.words_per_level}词）`;
     b.addEventListener('click', () => {
       S.trainDifficulty = key;
       renderTrainView();
@@ -381,41 +389,18 @@ function renderTrainView() {
     diffRow.appendChild(b);
   }
   document.getElementById('trainSub').textContent =
-    `选择关卡，逐词参悟（答对一题 +5 修为，答错错词排到队尾重背）`;
-  loadTrainLevels();
+    `本次参悟 ${S.stats.difficulties[S.trainDifficulty].words_per_level} 个单词 · 答对 +5 修为 · 错词自动排到队尾重背`;
 }
 
-async function loadTrainLevels() {
-  const list = document.getElementById('trainLevelList');
-  list.innerHTML = '<div class="item-empty">正在查看修炼关卡……</div>';
+/* ---------- 副本面板（关卡模式） ---------- */
+async function ensureDungeonInfo() {
+  if (S.dungeonInfo && S.dungeonInfo.category === S.category &&
+      S.dungeonInfo.difficulty === S.dungeonDifficulty) {
+    return S.dungeonInfo;
+  }
   try {
     const data = await httpGet(
-      `/api/levels?category=${S.category}&difficulty=${S.trainDifficulty}`);
-    S.levels = data.levels;
-    const info = data.levels;
-    list.innerHTML = '';
-    for (let i = 1; i <= info.total_levels; i++) {
-      const item = document.createElement('div');
-      item.className = 'level-item';
-      let cls, badge;
-      if (i <= info.completed) { cls = 'done'; badge = '✓ 已通关'; }
-      else if (i === info.next_level) { cls = 'current'; badge = '⚡ 可修炼'; }
-      else { cls = 'locked'; badge = '🔒 未解锁'; }
-      item.classList.add(cls);
-      item.innerHTML = `<div class="lv-num">第 ${i} 关</div><div class="lv-badge">${badge}</div>`;
-      if (cls !== 'locked') item.addEventListener('click', () => startCultivate(i));
-      list.appendChild(item);
-    }
-  } catch (e) {
-    list.innerHTML = `<div class="item-empty">加载失败：${esc(e.message)}</div>`;
-  }
-}
-
-/* ---------- 副本面板 ---------- */
-async function ensureDungeonInfo() {
-  if (S.dungeonInfo && S.dungeonInfo.category === S.category) return S.dungeonInfo;
-  try {
-    const data = await httpGet(`/api/dungeon/list?category=${S.category}`);
+      `/api/dungeon/list?category=${S.category}&difficulty=${S.dungeonDifficulty}`);
     S.dungeonInfo = data.dungeon;
     updateHub();
     return S.dungeonInfo;
@@ -428,23 +413,33 @@ async function ensureDungeonInfo() {
 async function renderDungeonView() {
   const list = document.getElementById('dungeonList');
   const sub = document.getElementById('dungeonSub');
-  list.innerHTML = '<div class="item-empty">正在查看副本……</div>';
+  const diffRow = document.getElementById('dungeonDiffs');
+  diffRow.innerHTML = '';
+  for (const [key, diff] of Object.entries(S.stats.difficulties)) {
+    const b = document.createElement('button');
+    b.className = 'pill' + (S.dungeonDifficulty === key ? ' active' : '');
+    b.textContent = `${diff.label}（${diff.words_per_level}词/关）`;
+    b.addEventListener('click', () => {
+      S.dungeonDifficulty = key;
+      S.dungeonInfo = null;
+      renderDungeonView();
+    });
+    diffRow.appendChild(b);
+  }
+  list.innerHTML = '<div class="item-empty">正在查看关卡……</div>';
   const info = await ensureDungeonInfo();
   if (!info) return;
-  sub.textContent = `每副本 ${info.waves} 波守卫 · 已通关 ${info.completed}/${info.total}`;
+  sub.textContent = `每关 ${info.waves} 波守卫 · 已通关 ${info.completed}/${info.total}`;
   list.innerHTML = '';
-  const maxShow = Math.min(info.total, info.completed + 5);
-  for (let i = 1; i <= maxShow; i++) {
+  for (let i = 1; i <= info.total; i++) {
     const item = document.createElement('div');
-    item.className = 'dungeon-item';
+    item.className = 'level-item';
     let cls, badge;
     if (i <= info.completed) { cls = 'done'; badge = '✓ 已通关'; }
-    else if (i === info.next) { cls = 'open'; badge = '⚡ 可挑战'; }
+    else if (i === info.next) { cls = 'current'; badge = '⚡ 可挑战'; }
     else { cls = 'locked'; badge = '🔒 未解锁'; }
     item.classList.add(cls);
-    item.innerHTML = `<div class="dg-name">副本 ${i}</div>
-      <div class="dg-sub">${info.waves} 波守卫 · 通关掉落装备</div>
-      <span class="dg-badge">${badge}</span>`;
+    item.innerHTML = `<div class="lv-num">第 ${i} 关</div><div class="lv-badge">${badge}</div>`;
     if (cls !== 'locked') item.addEventListener('click', () => startDungeon(i));
     list.appendChild(item);
   }
