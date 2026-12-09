@@ -333,42 +333,125 @@ BEASTS = [
     ("赤瞳妖狐", "你在落霞涧畔发现一丛凝神草，香气扑鼻。一道红影闪过，守护兽【{enemy}】拦在身前，龇牙低吼，显然不愿让出宝地！"),
     ("铁羽金雕", "山巅之上，一株万年朱果即将成熟。天空一声尖啸，守护兽【{enemy}】俯冲而下，卷起漫天狂风，要与你争夺机缘！"),
     ("碧鳞巨蟒", "寒潭深处有灵泉涌动，潭边灵药丛生。水面骤然炸开，守护兽【{enemy}】昂起头颅，冰冷的目光锁定你的身影！"),
+    ("幽冥狼王", "月色下，你误入狼谷。守护兽【{enemy}】率领狼群将你围住，幽绿的双眼在暗处次第亮起。"),
+    ("金晴蟾王", "灵泉边蛙鸣四起。守护兽【{enemy}】鼓着金瞳拦在泉口，吐出一口毒雾，潭水瞬间泛起异色。"),
+    ("火麟兽", "火山口旁的万年火莲即将成熟。守护兽【{enemy}】踩着岩浆缓缓现身，一声怒吼震得山石滚落。"),
+    ("冰晶蛛母", "寒潭深处结出千年冰髓。守护兽【{enemy}】从冰层下爬出，蛛丝上挂满霜刃，寒气逼人。"),
+    ("墨羽夜枭", "古木参天的林间，月华如洗。守护兽【{enemy}】自树冠悄无声息地掠下，羽间带着寒光。"),
+    ("百眼蜈蚣", "地脉灵穴中灵液涌动。守护兽【{enemy}】从岩缝中钻出，百足踏地如闷雷，毒气四溢。"),
+    ("银背雷猿", "雷霆崖上雷木将熟。守护兽【{enemy}】捶胸咆哮，引动漫天雷光，崖顶云层翻滚不息。"),
+    ("珊瑚龙龟", "海底珊瑚宫藏有一颗避水珠。守护兽【{enemy}】缓缓浮起，甲壳上流转着幽蓝水光，挡住去路。"),
 ]
-BEAST_WIN = "你击败了【{enemy}】，成功摘取灵草！灵物入手，修为略有精进。"
-BEAST_LOSE = "你被【{enemy}】一记重击掀飞，只得狼狈遁走……所幸性命无碍，休整后再来挑战吧。"
+BEAST_WIN_TEXTS = [
+    "你击败了【{enemy}】，成功摘取灵草！灵物入手，修为略有精进。",
+    "【{enemy}】轰然倒地，灵药化作一道清光没入你的丹田。",
+    "你以巧劲破开【{enemy}】的守势，宝物到手，山风都为之一清。",
+]
+BEAST_LOSE_TEXTS = [
+    "你被【{enemy}】一记重击掀飞，只得狼狈遁走……所幸性命无碍，休整后再来挑战吧。",
+    "【{enemy}】凶威太盛，你且战且退，最终带着一身伤退出了灵谷。",
+]
 
 EVIL_CULTIVATORS = [
     ("血手道人", "阴风骤起，黑雾中走出一名邪修【{enemy}】，狞笑道：『此路是我开！交出储物袋，留你全尸！』话不投机，大战一触即发！"),
     ("噬魂老魔", "你途经乱葬岗，忽闻桀桀怪笑。邪修【{enemy}】拦住去路：『好一具新鲜炉鼎，本座笑纳了！』看来今日难以善了！"),
     ("白骨散人", "官道旁尸气冲天，邪修【{enemy}】正在炼化阴魂，见你路过不由大喜：『又来一个送死的，正好喂我的白骨幡！』"),
     ("毒心娘子", "茶摊旁，一位美妇对你盈盈一笑，袖中却滑出淬毒匕首——正是邪修【{enemy}】！『小道士，借你心头血一用！』"),
+    ("千面书生", "客栈中，一位温文尔雅的书生对你举杯相邀。杯中酒光一闪，映出的却是邪修【{enemy}】的冷笑。"),
+    ("阴魂童子", "荒村雾起，一个垂髫童子蹦跳着拦住你，转眼化作邪修【{enemy}】，拍手笑道：『陪我玩呀，玩到死为止！』"),
+    ("鬼医迷罗", "医馆招牌下，邪修【{enemy}】正替人『看病』，药方上写的却是夺命蛊虫。见你揭穿，他索性撕下伪装。"),
+    ("煞星老鬼", "乱葬岗煞气冲天，邪修【{enemy}】自坟茔之间升起，身周缠绕着尸山血海般的煞气。"),
+    ("万毒蛛娘", "毒雾谷中蛛网密布，邪修【{enemy}】倚着巨蛛笑盈盈道：『来都来了，就留下做我的养料吧。』"),
+    ("炼尸真君", "停尸洞内阴火摇曳，邪修【{enemy}】正在炼尸，见你闯入大喜：『正好缺一具上等的材料！』"),
+    ("剑魔孤鸿", "断桥之上剑意森然，剑魔【{enemy}】横剑而立：『留下你的剑道心得，饶你不死！』"),
+    ("摄魂妖道", "灵田上空阴风阵阵，妖道【{enemy}】正摄人魂魄，听见脚步声缓缓回头，眼中血光一闪。"),
 ]
-EVIL_WIN = "你击退了邪修【{enemy}】，浩然正气涤荡四方！此战之后，你对大道感悟更深一分。"
-EVIL_LOSE = "你败在【{enemy}】手下，被夺走些许灵力，狼狈遁走……君子报仇，十年不晚！"
+EVIL_WIN_TEXTS = [
+    "你击退了邪修【{enemy}】，浩然正气涤荡四方！此战之后，你对大道感悟更深一分。",
+    "邪修【{enemy}】见势不妙，抛下一句狠话狼狈遁走。你收剑而立，剑心愈发通透。",
+    "【{enemy}】的邪术被一一破去，最终被你打得魂飞魄散，天地为之一净。",
+]
+EVIL_LOSE_TEXTS = [
+    "你败在【{enemy}】手下，被夺走些许灵力，狼狈遁走……君子报仇，十年不晚！",
+    "【{enemy}】的邪术层出不穷，你一时不察吃了大亏，只得先行撤退。",
+]
 
 HELP_STORIES = [
     "一位落魄散修拦住你的去路，恳求道：『道友留步！我偶得一枚上古玉简，记载着失传丹方，可惜其中文字晦涩难懂。可否助我辨认其中残文？』",
     "路边一位受伤的采药人向你招手：『小友，我在山涧捡到一块刻满外域文字的奇石，据说能解我中的寒毒，你能帮我看看这上面的字吗？』",
     "一位老修士抚须长叹：『老朽参悟这卷残经已有三载，只差最后几句箴言便可突破瓶颈。小友可否为老朽一解疑难？』",
+    "渡口的老艄公拦住你：『年轻人，这石碑上的洋文我看不懂，你能帮我念念吗？』",
+    "小庙里的小和尚捧着经书发愁：『施主，这段外文经文我参不透，可否指点一二？』",
+    "集市上，一位货郎对着一封外域商队的信直挠头：『帮帮忙，这信里说的到底是什么意思？』",
+    "一位走火入魔的散修拦住你，满头冷汗：『快……帮我念出这行字，若能镇压心魔，必有重谢！』",
+    "山道上，采药老妪向你招手：『小友，这株灵草旁的木牌写着啥？老身不识字啊。』",
+    "一位落魄书生在破庙前踱步：『道友，这残卷上的洋文若解不出，我就要错过科考了！』",
+    "一只传讯纸鹤落在你肩头，上面写着你读不懂的外域文字，一位路过的修士请你帮忙辨认。",
+    "灵兽园里，驯兽师正对着一块兽皮发愁：『这兽皮上的字谁认得？急死我了！』",
+    "一位丹师捧着丹方急得团团转：『这丹方少一味药，偏偏药名是我不识的古文！』",
 ]
 HELP_OK = "对方感激涕零：『多谢道友相助！这颗聚气丹聊表谢意，愿道友道途坦荡！』你顿觉心中通明，修为有所长进。"
+HELP_OK_TEXTS = [
+    "对方感激涕零：『多谢道友相助！这颗聚气丹聊表谢意。』你顿觉心中通明，修为有所长进。",
+    "对方长舒一口气：『道友真是深藏不露！这枚灵石请务必收下。』你道心愈发澄澈。",
+    "对方连连作揖：『若不是道友，我今日便要出大丑了！』一股暖意在你心中流转。",
+]
 HELP_MOCK = [
     "对方脸色骤变，讥讽道：『就这水平还出来行侠仗义？回洞府再背两年单词吧！』",
     "对方嗤笑一声：『呵，连这词都不认识，我看你才是需要被帮助的人！』",
     "对方摇头叹道：『四六级都没过的废物，也敢自称修士？笑煞我也！』",
     "对方冷冷道：『还以为遇上了高人，原来是个连残文都不识的草包！』",
+    "对方上下打量你一番：『就这点墨水，也学人出来结善缘？』",
+    "对方撇撇嘴：『我还以为遇上了隐世高人，原来是个半桶水。』",
+    "对方阴阳怪气：『哟，这位道友的学识，怕是连山门口的告示都看不懂吧？』",
+    "对方叹气摆手：『罢了罢了，指望你不如去求菩萨。』",
+]
+
+# 秘境寻宝（新事件类型：解出外域文字即可获得机缘）
+TREASURES = [
+    {"name": "秘境古玉简", "story": "你在秘境深处拾到一枚上古玉简，其上用外域古文刻着一行字。若解出其意，或可得一份传承。",
+     "ok_text": "玉简化作一道流光没入你的眉心，传承入脑，修为大增！",
+     "fail_text": "古文之意未能解出，玉简灵光渐渐黯淡，传承与你失之交臂。"},
+    {"name": "洞府残卷", "story": "废弃洞府的蒲团下压着半卷残经，墨迹里混着一行洋文，似乎藏着一段被遗忘的玄机。",
+     "ok_text": "残经上的文字化作点点星光没入识海，你顿觉灵台清明。",
+     "fail_text": "你琢磨半晌也没解出其中真意，残经无风自燃，化作灰烬。"},
+    {"name": "海市残碑", "story": "海市蜃楼散去后，沙滩上留下一块刻满外域文字的石碑，灵光隐隐，似在等待有缘人。",
+     "ok_text": "石碑应声碎裂，一缕古老传承没入你的眉心。",
+     "fail_text": "碑上灵光散去，化作一块寻常顽石，被潮水渐渐淹没。"},
+    {"name": "灵泉石匣", "story": "灵泉底沉着一只石匣，匣盖上刻着一句谜语般的洋文——解不开，便打不开。",
+     "ok_text": "石匣咔哒一声开启，里面静静躺着灵石与一卷古法。",
+     "fail_text": "匣盖上的灵纹一闪而灭，任凭你如何推拉，石匣纹丝不动。"},
+    {"name": "古塔壁画", "story": "荒废古塔的壁画角落有一行世人难辨的文字，据说是塔主留下的钥匙。",
+     "ok_text": "壁画上的文字亮起，一幅行功图卷凭空浮现，没入你的丹田。",
+     "fail_text": "壁画上的文字渐渐隐去，行功图卷消散无踪，只余斑驳墙影。"},
+    {"name": "星陨碎片", "story": "天外陨石表面浮着一行奇异的符文，似有灵智，仿佛正等着能读懂它的人回应。",
+     "ok_text": "陨石轻鸣，星辉涌入你的丹田，修为又一次精进。",
+     "fail_text": "陨石上的符文黯淡下去，整块碎片缓缓沉入土中，再无动静。"},
+    {"name": "药园木牌", "story": "隐世药园的木牌上写着外域文字的警示，读懂它，才能安全入内采药。",
+     "ok_text": "木牌上的警示化作一道结界，为你敞开药园之门，灵药任采。",
+     "fail_text": "药园结界骤然合拢，将你挡在门外，只能望药兴叹。"},
+    {"name": "剑冢残铭", "story": "剑冢中一柄断剑插入巨石，剑身铭文古怪，读懂了或可唤醒沉睡的剑灵。",
+     "ok_text": "断剑铮鸣，剑灵认你为主，一缕剑意直入心间。",
+     "fail_text": "断剑剑鸣一滞，重新归于沉寂，剑灵终究没有苏醒。"},
+    {"name": "鱼腹信笺", "story": "你剖开一尾灵鱼，鱼腹中竟藏着一封写满外域文字的旧信。",
+     "ok_text": "旧信展开，其中记载着一门秘术，你小心收好，受益匪浅。",
+     "fail_text": "旧信在你手中自燃成灰，被一阵江风吹散。"},
+    {"name": "雾中楼阁", "story": "雾中若隐若现的楼阁门上挂着一副洋文对联，读懂了，门便会自行开启。",
+     "ok_text": "楼阁之门吱呀开启，里面宝物满堂，灵光扑面而来。",
+     "fail_text": "楼阁之门重新隐入雾中，仿佛从未出现过一般。"},
 ]
 
 
 def make_trial(category, difficulty, level, cultivation, realm, atk_bonus=0, hp_bonus=0):
-    """生成一次历练的事件序列（最后一战为压轴）。"""
+    """生成一次历练的事件序列（战斗 / 帮助 / 秘境寻宝，最后一战为压轴）。"""
     n = TRIAL_EVENT_COUNT.get(difficulty, 3)
     kinds = []
-    # 前 n-1 个事件：战斗/帮助随机；事件较多时保证至少一次帮助
+    # 前 n-1 个事件：战斗/帮助/寻宝随机；事件较多时保证至少一次非战斗事件
     for _ in range(n - 1):
-        kinds.append(random.choice(["battle", "help"]))
-    if n >= 3 and "help" not in kinds:
-        kinds[random.randrange(len(kinds))] = "help"
+        kinds.append(random.choices(["battle", "help", "treasure"],
+                                    weights=[5, 3, 2])[0])
+    if n >= 3 and "help" not in kinds and "treasure" not in kinds:
+        kinds[random.randrange(len(kinds))] = random.choice(["help", "treasure"])
     kinds.append("battle")  # 压轴必为战斗
 
     events = []
@@ -377,10 +460,10 @@ def make_trial(category, difficulty, level, cultivation, realm, atk_bonus=0, hp_
             variant = random.choice(["beast", "evil"])
             if variant == "beast":
                 name, story = random.choice(BEASTS)
-                win, lose = BEAST_WIN, BEAST_LOSE
+                win_pool, lose_pool = BEAST_WIN_TEXTS, BEAST_LOSE_TEXTS
             else:
                 name, story = random.choice(EVIL_CULTIVATORS)
-                win, lose = EVIL_WIN, EVIL_LOSE
+                win_pool, lose_pool = EVIL_WIN_TEXTS, EVIL_LOSE_TEXTS
             stats = config.enemy_stats(level, difficulty)
             jitter = random.uniform(0.9, 1.1)
             events.append({
@@ -393,16 +476,26 @@ def make_trial(category, difficulty, level, cultivation, realm, atk_bonus=0, hp_
                     "hp": int(stats["hp"] * jitter),
                     "atk": round(stats["atk"] * jitter, 1),
                 },
-                "win_text": win.format(enemy=name),
-                "lose_text": lose.format(enemy=name),
+                "win_text": random.choice(win_pool).format(enemy=name),
+                "lose_text": random.choice(lose_pool).format(enemy=name),
             })
-        else:
+        elif kind == "help":
             events.append({
                 "type": "help",
                 "variant": "help",
                 "story": random.choice(HELP_STORIES),
-                "ok_text": HELP_OK,
+                "ok_text": random.choice(HELP_OK_TEXTS),
                 "mock_texts": HELP_MOCK,
+            })
+        else:
+            t = random.choice(TREASURES)
+            events.append({
+                "type": "treasure",
+                "variant": "treasure",
+                "name": t["name"],
+                "story": t["story"],
+                "ok_text": t["ok_text"],
+                "fail_text": t["fail_text"],
             })
 
     player = config.player_stats(cultivation, atk_bonus, hp_bonus)
@@ -465,6 +558,8 @@ def api_trial_report():
         gain += config.CULTIVATION_TRIAL_WIN
     elif event.get("type") == "help" and event.get("won"):
         gain += config.CULTIVATION_TRIAL_HELP
+    elif event.get("type") == "treasure" and event.get("won"):
+        gain += config.CULTIVATION_TREASURE_OK
 
     cultivation = db.change_cultivation(uid, gain)
     user = db.get_user(uid)
@@ -472,14 +567,18 @@ def api_trial_report():
     result.update({"ok": True, "cultivation": cultivation, "gain": cultivation - old_cult,
                    "battle_stats": battle_stats_payload(user)})
 
-    # 历练战斗胜利有概率掉落装备
+    # 历练掉落：战斗胜利 / 秘境寻宝成功均有概率
     drops = []
     if event.get("type") == "battle" and event.get("won"):
         if random.random() < config.TRIAL_DROP_CHANCE:
             drop = db.roll_drop(config.trial_loot_tier(user["realm"] or 0))
-            item = db.add_item(uid, drop["name"], drop["slot"], drop["rarity"],
-                               drop["atk"], drop["hp"], drop["desc"])
-            drops.append(item)
+            drops.append(db.add_item(uid, drop["name"], drop["slot"], drop["rarity"],
+                                     drop["atk"], drop["hp"], drop["desc"]))
+    elif event.get("type") == "treasure" and event.get("won"):
+        if random.random() < config.TREASURE_DROP_CHANCE:
+            drop = db.roll_drop(config.trial_loot_tier(user["realm"] or 0))
+            drops.append(db.add_item(uid, drop["name"], drop["slot"], drop["rarity"],
+                                     drop["atk"], drop["hp"], drop["desc"]))
     result["drops"] = drops
 
     if complete:

@@ -221,6 +221,7 @@ const driver = `
         await sleep(120);
       }
     } else {
+      await waitFor(() => !!Trial.currentQ, 8000);
       if (Trial.currentQ) await onHelpAnswer(Trial.currentQ.correct_index);
     }
     await sleep(4500);

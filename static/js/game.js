@@ -503,7 +503,8 @@ async function showTrialEvent() {
   await ensureTrialQuiz();
   await typeText(storyEl, `【第 ${Trial.idx + 1} 境】\n${ev.story}`, 28);
   await sleep(300);
-  nextBtn.textContent = ev.type === 'battle' ? '迎 战 ⚔️' : '出 手 相 助 🙏';
+  nextBtn.textContent = ev.type === 'battle' ? '迎 战 ⚔️'
+    : (ev.type === 'treasure' ? '探 寻 机 缘 💎' : '出 手 相 助 🙏');
   nextBtn.classList.remove('hidden');
   nextBtn.onclick = () => {
     nextBtn.classList.add('hidden');
@@ -571,9 +572,12 @@ async function startHelp(ev) {
   const q = takeTrialQuestion();
   if (!q) { toast('词库已尽'); trialReportHelp(ev, false); return; }
   Trial.currentQ = q;
+  const isTreasure = ev.type === 'treasure';
+  document.getElementById('helpPerson').textContent = isTreasure ? '💎' : '🙏';
   document.getElementById('trialHelpWrap').classList.remove('hidden');
-  document.getElementById('helpBubble').textContent =
-    `对方指着玉简上的一个词问道：「此词何解？」—— ${q.word}`;
+  document.getElementById('helpBubble').textContent = isTreasure
+    ? `你凝视着${ev.name}上的外域文字：「${q.word}」—— 其意为？`
+    : `对方指着玉简上的一个词问道：「此词何解？」—— ${q.word}`;
   const fb = document.getElementById('helpFeedback');
   fb.className = 'feedback'; fb.textContent = '';
   AudioMgr.speak(q.word);
@@ -614,18 +618,25 @@ async function onHelpAnswer(choice) {
     applyUserResp(resp);
   } catch (e) { /* ignore */ }
 
+  const isTreasure = ev.type === 'treasure';
   if (correct) {
     AudioMgr.sfx('correct');
     fb.className = 'feedback ok';
-    fb.innerHTML = `对方露出喜色：多谢道友！<br>${esc(ev.ok_text)}` +
+    fb.innerHTML = (isTreasure ? '传承入怀！<br>' : '对方露出喜色：多谢道友！<br>') +
+      esc(ev.ok_text) +
       (resp && resp.gain > 0 ? `<span class="gain">修为 +${resp.gain}</span>`
         : (resp && resp.can_breakthrough ? `<span class="gain">修为已满，待渡雷劫</span>` : ''));
   } else {
     AudioMgr.sfx('wrong');
-    const mock = ev.mock_texts[Math.floor(Math.random() * ev.mock_texts.length)];
     fb.className = 'feedback bad';
-    fb.innerHTML = (choice === -1 ? '你迟迟不语……<br>' : '你答错了……<br>') +
-      esc(mock) + `<br><span style="color:#a9a38f">正确释义：${esc(q.meaning)}</span>`;
+    if (isTreasure) {
+      fb.innerHTML = (choice === -1 ? '你迟迟未能参透……<br>' : '你解错了文字之意……<br>') +
+        esc(ev.fail_text) + `<br><span style="color:#a9a38f">正确释义：${esc(q.meaning)}</span>`;
+    } else {
+      const mock = ev.mock_texts[Math.floor(Math.random() * ev.mock_texts.length)];
+      fb.innerHTML = (choice === -1 ? '你迟迟不语……<br>' : '你答错了……<br>') +
+        esc(mock) + `<br><span style="color:#a9a38f">正确释义：${esc(q.meaning)}</span>`;
+    }
   }
   await sleep(2400);
   await trialReportHelp(ev, correct);
@@ -636,10 +647,12 @@ async function trialReportHelp(ev, won) {
   try {
     resp = await httpPost('/api/trial/report', {
       category: S.category, difficulty: Trial.difficulty, level: Trial.level,
-      event: { type: 'help', won }, answers: [], complete: false,
+      event: { type: ev.type, won }, answers: [], complete: false,
     });
     applyUserResp(resp);
   } catch (e) { /* ignore */ }
+  ((resp && resp.drops) || []).forEach(d => toast(`获得装备：${d.name}`, 'gain'));
+  if (resp && resp.drops && resp.drops.length) AudioMgr.sfx('loot');
   document.getElementById('trialHelpWrap').classList.add('hidden');
   document.getElementById('trialStoryWrap').classList.remove('hidden');
   document.getElementById('trialNext').classList.add('hidden');
