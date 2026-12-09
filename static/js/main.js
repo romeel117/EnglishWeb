@@ -184,7 +184,7 @@ function bindNav() {
   document.querySelectorAll('.side-btn').forEach(btn => {
     btn.addEventListener('click', () => setNav(btn.dataset.nav));
   });
-  document.querySelectorAll('.hub-card').forEach(btn => {
+  document.querySelectorAll('.hub-card, .hub-nav-btn').forEach(btn => {
     btn.addEventListener('click', () => setNav(btn.dataset.nav));
   });
 
