@@ -9,6 +9,9 @@ import re
 import sys
 import threading
 import time
+import hashlib
+import urllib.parse
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VENDOR = os.path.join(HERE, "vendor")
@@ -16,13 +19,13 @@ if os.path.isdir(VENDOR) and VENDOR not in sys.path:
     sys.path.insert(0, VENDOR)
 
 try:
-    from flask import Flask, jsonify, render_template, request, session
+    from flask import Flask, jsonify, render_template, request, session, send_file
     from werkzeug.security import check_password_hash, generate_password_hash
 except ImportError:
     # 例如 Linux 服务器上 vendor/ 里是 Windows 二进制依赖时，回退到系统 pip 安装的包
     if VENDOR in sys.path:
         sys.path.remove(VENDOR)
-    from flask import Flask, jsonify, render_template, request, session
+    from flask import Flask, jsonify, render_template, request, session, send_file
     from werkzeug.security import check_password_hash, generate_password_hash
 
 import config
@@ -39,6 +42,46 @@ except AttributeError:
 if os.environ.get("XIANXIA_HTTPS") == "1":
     app.config["SESSION_COOKIE_SECURE"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# ---------- 单词发音音频（服务端代理 + 本地缓存；供微信等不支持 TTS 的浏览器使用） ----------
+TTS_CACHE_DIR = os.path.join(HERE, "instance", "tts_cache")
+TTS_WORD_RE = re.compile(r"[A-Za-z0-9\u3040-\u30ff\u3400-\u9fff' .\-]{1,80}")
+TTS_UA = {
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"),
+    "Referer": "https://dict.youdao.com/",
+}
+TTS_UPSTREAM = {
+    "en": "https://dict.youdao.com/dictvoice?audio={w}&type=2",
+    "ja": "https://dict.youdao.com/dictvoice?audio={w}&le=jap",
+}
+
+
+@app.get("/api/tts")
+def api_tts():
+    """单词发音（英文/日文），带磁盘缓存。"""
+    word = (request.args.get("w") or "").strip()
+    lang = request.args.get("lang", "en")
+    if not word or lang not in TTS_UPSTREAM or not TTS_WORD_RE.fullmatch(word):
+        return jsonify({"ok": False, "error": "参数错误"}), 400
+    digest = hashlib.md5(f"{lang}|{word}".encode("utf-8")).hexdigest()
+    path = os.path.join(TTS_CACHE_DIR, digest + ".mp3")
+    if os.path.exists(path) and os.path.getsize(path) > 100:
+        return send_file(path, mimetype="audio/mpeg", max_age=604800)
+    url = TTS_UPSTREAM[lang].format(w=urllib.parse.quote(word))
+    try:
+        req = urllib.request.Request(url, headers=TTS_UA)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = resp.read()
+        if len(data) < 100:
+            raise ValueError("empty audio")
+        os.makedirs(TTS_CACHE_DIR, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+        return send_file(path, mimetype="audio/mpeg", max_age=604800)
+    except Exception:
+        app.logger.warning("TTS 获取失败: %s %s", lang, word)
+        return jsonify({"ok": False, "error": "发音获取失败"}), 502
 
 # 雷劫进行中状态（内存态，单进程开发服务器足够）
 TRIB_LOCK = threading.Lock()

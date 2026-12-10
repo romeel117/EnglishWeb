@@ -156,7 +156,7 @@ function bindSound() {
     AudioMgr.setSpeak(e.target.checked);
     syncUI();
   });
-  // 浏览器限制自动播放：首次交互后再播放日常 BGM，并解锁语音朗读
+  // 浏览器限制自动播放：首次交互后再播放日常 BGM，并解锁语音/音频
   const kick = () => {
     AudioMgr.ensure();
     AudioMgr.unlockSpeech();
@@ -164,17 +164,25 @@ function bindSound() {
     document.removeEventListener('pointerdown', kick);
   };
   document.addEventListener('pointerdown', kick, { once: true });
+  // 微信内置浏览器：音频通道需在 WeixinJSBridge 就绪后解锁
+  if (AudioMgr.isWeChat()) {
+    document.addEventListener('WeixinJSBridgeReady', () => {
+      AudioMgr.unlockAudio();
+    }, false);
+  }
   // 试听读音（诊断用）
   document.getElementById('btnSpeakTest').addEventListener('click', () => {
     AudioMgr.unlockSpeech();
-    if (!AudioMgr.ttsAvailable()) {
+    const mode = AudioMgr.speakMode();
+    if (mode === 'tts' && !AudioMgr.ttsAvailable()) {
       toast('当前浏览器不支持语音朗读，请换用 Chrome / Edge / Safari');
       return;
     }
     const sample = S.category === 'jp' ? 'こんにちは' : 'hello';
     const ok = AudioMgr.speak(sample);
-    toast(ok ? `正在朗读 ${sample}…若无声音请检查系统音量与语音包`
-      : '朗读调用失败，请查看浏览器控制台日志');
+    const modeText = mode === 'wechat-audio' ? '微信模式下使用服务器发音'
+      : (mode === 'audio' ? '浏览器无语音引擎，使用服务器发音' : '使用浏览器语音朗读');
+    toast(ok ? `正在朗读 ${sample}…（${modeText}）` : '朗读调用失败，请查看浏览器控制台日志');
   });
   console.log('[TTS] 语音朗读可用:', AudioMgr.ttsAvailable(), '当前开关:', AudioMgr.speakOn);
   // 预加载英文语音列表（部分浏览器异步返回）

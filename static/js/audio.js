@@ -372,40 +372,80 @@ const AudioMgr = {
     } catch (e) { /* ignore */ }
   },
 
-  /* ---------- 单词标准读音（浏览器 TTS） ---------- */
+  /* ---------- 单词标准读音（TTS / 服务端音频） ---------- */
   ttsAvailable() {
     return typeof window !== 'undefined' && !!window.speechSynthesis &&
       !!(window.SpeechSynthesisUtterance || typeof SpeechSynthesisUtterance !== 'undefined');
   },
 
-  /* 首次用户手势时"解锁"语音（iOS Safari 要求）：播一个静音空串 */
-  unlockSpeech() {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return false;
+  /* 微信内置浏览器（X5/WKWebView）：Web Speech 支持差，改走服务端发音音频 */
+  isWeChat() {
+    return typeof navigator !== 'undefined' && /MicroMessenger/i.test(navigator.userAgent || '');
+  },
+
+  speakMode() {
+    if (this.isWeChat()) return 'wechat-audio';
+    if (this.ttsAvailable()) return 'tts';
+    return 'audio';
+  },
+
+  /* 复用一个 <audio> 元素播放服务端发音 */
+  getAudio() {
+    if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+    if (!this.audioEl) {
+      this.audioEl = new window.Audio();
+      this.audioEl.preload = 'auto';
+    }
+    return this.audioEl;
+  },
+
+  /* 在用户手势中静音播放一次，解锁移动端音频通道（微信/安卓必需） */
+  unlockAudio() {
+    const audio = this.getAudio();
+    if (!audio) return false;
     try {
-      const synth = window.speechSynthesis;
-      if (synth.getVoices) synth.getVoices(); // 预热语音列表
-      if (synth.paused) synth.resume();
-      const U = window.SpeechSynthesisUtterance || SpeechSynthesisUtterance;
-      if (!U) return false;
-      const u = new U(' ');
-      u.volume = 0;
-      u.lang = 'en-US';
-      try { synth.speak(u); } catch (e) { /* ignore */ }
+      audio.volume = 0;
+      if (!audio.src) audio.src = '/api/tts?lang=en&w=hello';
+      const done = () => {
+        try { audio.pause(); audio.currentTime = 0; } catch (e) { /* ignore */ }
+        audio.volume = 1;
+      };
+      const p = audio.play();
+      if (p && p.then) { p.then(done).catch(() => { audio.volume = 1; }); }
+      else { setTimeout(done, 400); }
+      return true;
+    } catch (e) {
+      audio.volume = 1;
+      return false;
+    }
+  },
+
+  speakHttp(word, isJp) {
+    const audio = this.getAudio();
+    if (!audio) return false;
+    try {
+      const lang = isJp ? 'ja' : 'en';
+      audio.volume = 1;
+      audio.src = `/api/tts?lang=${lang}&w=${encodeURIComponent(String(word))}`;
+      const p = audio.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          // 播放被策略拦截：能退回 TTS 就退回
+          if (this.ttsAvailable()) this.speakTts(word, isJp);
+        });
+      }
       return true;
     } catch (e) {
       return false;
     }
   },
 
-  speak(word) {
-    if (!this.speakOn || !word) return false;
+  speakTts(word, isJp) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return false;
     const synth = window.speechSynthesis;
     const U = window.SpeechSynthesisUtterance ||
       (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
     if (!U) { console.warn('[TTS] SpeechSynthesisUtterance 不可用'); return false; }
-    // 日文（假名/汉字）用日语语音，其余用英语语音
-    const isJp = /[\u3040-\u30ff\u3400-\u9fff]/.test(String(word));
     const lang = isJp ? 'ja-JP' : 'en-US';
     const voiceKey = isJp ? 'ja' : 'en';
     try {
@@ -446,6 +486,39 @@ const AudioMgr = {
       console.warn('[TTS] 初始化异常:', e);
       return false;
     }
+  },
+
+  /* 首次用户手势时"解锁"语音：iOS 需要静音发声，微信/安卓需要解锁音频通道 */
+  unlockSpeech() {
+    const audioOk = this.unlockAudio();
+    if (typeof window === 'undefined' || !window.speechSynthesis) return audioOk;
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.getVoices) synth.getVoices(); // 预热语音列表
+      if (synth.paused) synth.resume();
+      const U = window.SpeechSynthesisUtterance ||
+        (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
+      if (U && !this.isWeChat()) {
+        const u = new U(' ');
+        u.volume = 0;
+        u.lang = 'en-US';
+        try { synth.speak(u); } catch (e) { /* ignore */ }
+      }
+      return true;
+    } catch (e) {
+      return audioOk;
+    }
+  },
+
+  /* 统一入口：微信/无 TTS 环境走服务端音频，其余用浏览器 TTS */
+  speak(word) {
+    if (!this.speakOn || !word) return false;
+    const isJp = /[\u3040-\u30ff\u3400-\u9fff]/.test(String(word));
+    if (this.isWeChat() || !this.ttsAvailable()) {
+      if (this.speakHttp(word, isJp)) return true;
+      return this.speakTts(word, isJp);
+    }
+    return this.speakTts(word, isJp);
   },
 
   /* ---------- 开关 ---------- */
