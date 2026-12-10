@@ -18,3 +18,7 @@ instance/
 # 绯荤粺鏂囦欢
 .DS_Store
 Thumbs.db
+
+# 本机 Git TLS 根证书（不提交）
+.git-ca/
+
