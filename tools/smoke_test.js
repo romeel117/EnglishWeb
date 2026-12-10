@@ -157,6 +157,17 @@ const driver = `
   await startCultivate();
   assert(Cult.questions.length === 10, 'practice 10 questions');
 
+  // 4.0a) 修炼中切换到其他功能 → 自动取消修炼
+  setNav('home');
+  await sleep(200);
+  assert(Cult.active === false, 'switching nav auto-cancels cultivation');
+  assert(S.nav === 'home', 'nav switched to home');
+  setNav('train');
+  await sleep(200);
+  await startCultivate();
+  assert(Cult.questions.length === 10, 'practice restarted after nav cancel');
+  log('nav switch auto-cancels cultivation ok');
+
   // 4.0) 「结束修炼」按钮：已绑定且能正常结束本次修炼
   const exitHandlers = (document.getElementById('cultExit')._handlers || {}).click || [];
   assert(exitHandlers.length > 0, 'cultExit button bound');

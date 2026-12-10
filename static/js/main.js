@@ -214,10 +214,18 @@ function bindNav() {
   document.getElementById('categoryTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.cat-btn');
     if (!btn) return;
+    const wasPractice = S.nav === 'practice';
     S.category = btn.dataset.cat;
     renderCategoryTabs();
     S.dungeonInfo = null;
     updateHub();
+    if (wasPractice) {
+      // 修炼中切换词库：自动结束当前修炼并回到修炼面板
+      cancelCultivation();
+      setNav('train');
+      toast('已切换词库，本次修炼已自动结束', 'gain');
+      return;
+    }
     if (S.nav === 'train') renderTrainView();
     if (S.nav === 'dungeon') renderDungeonView();
     if (S.nav === 'equip') renderEquipView();
@@ -240,6 +248,11 @@ function bindNav() {
 }
 
 function setNav(name) {
+  // 离开修炼界面（切到其他功能）→ 自动结束当前修炼
+  if (S.nav === 'practice' && name !== 'practice' &&
+      typeof cancelCultivation === 'function' && cancelCultivation()) {
+    toast('已自动结束本次修炼，已获得的修为已保存', 'gain');
+  }
   S.nav = name;
   const sidebarNav = (name === 'practice') ? 'train' : name;
   document.querySelectorAll('.side-btn').forEach(b => {

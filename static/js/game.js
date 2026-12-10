@@ -226,6 +226,17 @@ function exitCultivate() {
     });
 }
 
+/** 离开修炼界面（切到其他功能/词库）时自动结束修炼：静默取消，已获得的修为与单词均已保存。 */
+function cancelCultivation() {
+  if (!Cult.active) return false;
+  Cult.active = false;
+  Cult.locked = true;
+  if (Cult.countdown) Cult.countdown.cancel();
+  const fb = document.getElementById('cultFeedback');
+  if (fb) { fb.className = 'feedback'; fb.textContent = ''; }
+  return true;
+}
+
 /* ---------- 通用战斗弹窗（历练 / 副本共用） ---------- */
 const Battle = {
   active: false, title: '', waveText: '', avatar: '🐉',
