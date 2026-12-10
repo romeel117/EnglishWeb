@@ -2,7 +2,8 @@
 
 一个「Flask 风格」的修仙题材背单词网页游戏：以词入道，以考渡劫，以历练证长生。手机浏览器也能流畅游玩。
 
-> 代码仓库：<https://github.com/romeel117/EnglishWeb.git>（主仓库，后续更新从这里拉取）
+> 主仓库：<https://github.com/romeel117/EnglishWeb.git>（`git push` 会同时推送到 GitHub 与 Gitee）
+> 服务器拉取镜像：<https://gitee.com/romeel/english-web.git>（Ubuntu 服务器从 Gitee 拉取，速度更快）
 
 ## 启动
 
