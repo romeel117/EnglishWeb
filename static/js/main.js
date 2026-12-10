@@ -155,13 +155,25 @@ function bindSound() {
     AudioMgr.setSpeak(e.target.checked);
     syncUI();
   });
-  // 浏览器限制自动播放：首次交互后再播放日常 BGM
+  // 浏览器限制自动播放：首次交互后再播放日常 BGM，并解锁语音朗读
   const kick = () => {
     AudioMgr.ensure();
+    AudioMgr.unlockSpeech();
     if (AudioMgr.bgmOn) AudioMgr.play('daily', 1.4);
     document.removeEventListener('pointerdown', kick);
   };
   document.addEventListener('pointerdown', kick, { once: true });
+  // 试听读音（诊断用）
+  document.getElementById('btnSpeakTest').addEventListener('click', () => {
+    AudioMgr.unlockSpeech();
+    if (!AudioMgr.ttsAvailable()) {
+      toast('当前浏览器不支持语音朗读，请换用 Chrome / Edge / Safari');
+      return;
+    }
+    const ok = AudioMgr.speak('hello');
+    toast(ok ? '正在朗读 hello…若无声音请检查系统音量与英文语音包' : '朗读调用失败，请查看浏览器控制台日志');
+  });
+  console.log('[TTS] 语音朗读可用:', AudioMgr.ttsAvailable(), '当前开关:', AudioMgr.speakOn);
   // 预加载英文语音列表（部分浏览器异步返回）
   if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices) {
     try {

@@ -373,26 +373,71 @@ const AudioMgr = {
   },
 
   /* ---------- 单词标准读音（浏览器 TTS） ---------- */
-  speak(word) {
-    if (!this.speakOn || !word) return;
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  ttsAvailable() {
+    return typeof window !== 'undefined' && !!window.speechSynthesis &&
+      !!(window.SpeechSynthesisUtterance || typeof SpeechSynthesisUtterance !== 'undefined');
+  },
+
+  /* 首次用户手势时"解锁"语音（iOS Safari 要求）：播一个静音空串 */
+  unlockSpeech() {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return false;
     try {
       const synth = window.speechSynthesis;
+      if (synth.getVoices) synth.getVoices(); // 预热语音列表
+      if (synth.paused) synth.resume();
+      const U = window.SpeechSynthesisUtterance || SpeechSynthesisUtterance;
+      if (!U) return false;
+      const u = new U(' ');
+      u.volume = 0;
+      u.lang = 'en-US';
+      try { synth.speak(u); } catch (e) { /* ignore */ }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  speak(word) {
+    if (!this.speakOn || !word) return false;
+    if (typeof window === 'undefined' || !window.speechSynthesis) return false;
+    const synth = window.speechSynthesis;
+    const U = window.SpeechSynthesisUtterance ||
+      (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
+    if (!U) { console.warn('[TTS] SpeechSynthesisUtterance 不可用'); return false; }
+    try {
+      if (synth.paused) synth.resume();
       synth.cancel();
-      const u = new SpeechSynthesisUtterance(String(word));
+      // 缓存英文语音
+      if (!this.voice && synth.getVoices) {
+        const voices = synth.getVoices() || [];
+        this.voice = voices.find(v => /^en[-_]US/i.test(v.lang)) ||
+                     voices.find(v => /^en[-_]GB/i.test(v.lang)) ||
+                     voices.find(v => /^en/i.test(v.lang)) || null;
+      }
+      const u = new U(String(word));
       u.lang = 'en-US';
       u.rate = 0.82;
       u.pitch = 1;
       u.volume = 1;
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      if (voices && voices.length) {
-        const pick = voices.find(v => /^en[-_]US/i.test(v.lang)) ||
-                     voices.find(v => /^en[-_]GB/i.test(v.lang)) ||
-                     voices.find(v => /^en/i.test(v.lang));
-        if (pick) u.voice = pick;
-      }
-      synth.speak(u);
-    } catch (e) { /* ignore */ }
+      if (this.voice) u.voice = this.voice;
+      u.onerror = (ev) => {
+        console.warn('[TTS] 朗读失败:', ev && ev.error, ev && ev.message);
+      };
+      // 已知兼容问题：cancel 后立刻 speak 在 Chrome/iOS 上可能被吞掉 → 稍作延迟
+      clearTimeout(this._speakTimer);
+      this._speakTimer = setTimeout(() => {
+        try {
+          if (synth.paused) synth.resume();
+          synth.speak(u);
+        } catch (e) {
+          console.warn('[TTS] speak 异常:', e);
+        }
+      }, 40);
+      return true;
+    } catch (e) {
+      console.warn('[TTS] 初始化异常:', e);
+      return false;
+    }
   },
 
   /* ---------- 开关 ---------- */
