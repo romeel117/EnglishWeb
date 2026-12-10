@@ -156,6 +156,21 @@ const driver = `
   assert(document.getElementById('trainDiffs').children.length >= 3, 'train difficulty pills');
   await startCultivate();
   assert(Cult.questions.length === 10, 'practice 10 questions');
+
+  // 4.0) 「结束修炼」按钮：已绑定且能正常结束本次修炼
+  const exitHandlers = (document.getElementById('cultExit')._handlers || {}).click || [];
+  assert(exitHandlers.length > 0, 'cultExit button bound');
+  for (const fn of exitHandlers) fn();
+  await sleep(300);
+  assert(document.getElementById('resultTitle').textContent.includes('结束修炼'),
+    'exit cultivation shows result, got ' + document.getElementById('resultTitle').textContent);
+  assert(Cult.active === false, 'cultivation ended by exit button');
+  clickResultOk();
+  await sleep(700);
+  await startCultivate();
+  assert(Cult.questions.length === 10, 'practice restarted after exit');
+  log('cultivate exit button ok');
+
   for (let i = 0; i < Cult.questions.length; i++) {
     await onCultivateAnswer(Cult.questions[i].correct_index);
   }

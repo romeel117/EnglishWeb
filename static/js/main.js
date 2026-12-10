@@ -397,6 +397,10 @@ function bindTrainPanel() {
     if (!S.user) { toast('请先登录', ''); showOverlay('authOverlay'); return; }
     startCultivate();
   });
+  // 修炼界面「结束修炼」按钮
+  document.getElementById('cultExit').addEventListener('click', () => {
+    if (typeof exitCultivate === 'function') exitCultivate();
+  });
 }
 function renderTrainView() {
   const diffRow = document.getElementById('trainDiffs');

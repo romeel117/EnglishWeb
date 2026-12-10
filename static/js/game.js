@@ -53,7 +53,7 @@ function canBreakthrough() {
 const Cult = {
   questions: [], idx: 0, levelWordCount: 0, level: 1,
   mastered: new Set(), correctTotal: 0, wrongTotal: 0, gainTotal: 0,
-  countdown: null, locked: false,
+  countdown: null, locked: false, active: false,
 };
 
 function makeRetryQuestion(q) {
@@ -83,6 +83,7 @@ async function startCultivate() {
     Cult.wrongTotal = 0;
     Cult.gainTotal = 0;
     Cult.locked = false;
+    Cult.active = true;
     Cult.countdown = new Countdown(document.getElementById('cultCountdown'), () => onCultivateAnswer(-1));
     document.getElementById('cultIdx').textContent = '0';
     document.getElementById('cultTotal').textContent = Cult.levelWordCount;
@@ -198,6 +199,7 @@ async function onCultivateAnswer(choice) {
 }
 
 async function finishCultivate() {
+  Cult.active = false;
   const icon = Cult.wrongTotal === 0 ? '🏆' : '📜';
   showResult(icon, '修炼结束',
     `本次参悟 <b>${Cult.mastered.size}/${Cult.levelWordCount}</b> 词，` +
@@ -212,6 +214,8 @@ async function finishCultivate() {
 }
 
 function exitCultivate() {
+  if (!Cult.active) return;
+  Cult.active = false;
   if (Cult.countdown) Cult.countdown.cancel();
   showResult('🧘', '结束修炼',
     '此次打坐中止——<b>已参悟的单词与获得的修为均已自动保存</b>。',
