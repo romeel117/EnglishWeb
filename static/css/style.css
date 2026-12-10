@@ -831,6 +831,26 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .learned-empty { text-align: center; color: var(--ink-dim); padding: 26px; font-size: 14px; letter-spacing: 2px; }
 .learned-more { text-align: center; margin-top: 12px; }
 
+/* 已背单词：英语 / 日语 两个模块 */
+.learned-modules { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.learned-module {
+  width: 100%; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
+  padding: 10px 12px; background: rgba(10, 15, 28, 0.35);
+}
+.lm-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px; padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.lm-title {
+  font-family: var(--font-title); font-size: 15px; letter-spacing: 2px;
+  color: var(--gold-bright);
+}
+.lm-count { font-size: 12px; color: var(--ink-dim); }
+.lm-count b { color: var(--jade); font-size: 13px; }
+.learned-module .learned-list { max-height: 30vh; }
+.learned-module .learned-more { margin-top: 8px; }
+
 /* ---------- 结算 ---------- */
 .result-modal .result-icon { font-size: 54px; margin-bottom: 10px; }
 .result-modal h3 { font-family: var(--font-title); font-size: 26px; color: var(--gold-bright); letter-spacing: 4px; margin-bottom: 12px; }
@@ -997,6 +1017,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .learned-item .lw-meaning { font-size: 12px; }
   .learned-item .lw-meta { white-space: normal; }
   .learned-list { max-height: 38vh; }
+  .learned-module .learned-list { max-height: 26vh; }
+  .learned-module { padding: 8px 10px; }
   .save-actions { gap: 8px; }
   .save-note { font-size: 11px; }
 

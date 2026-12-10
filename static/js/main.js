@@ -662,7 +662,7 @@ async function saveName() {
 }
 
 /* ---------- 个人中心 ---------- */
-let learnedOffset = 0;
+const learnedOffset = { en: 0, jp: 0 };
 
 function bindProfile() {
   document.getElementById('btnProfileSaveName').addEventListener('click', async () => {
@@ -677,15 +677,14 @@ function bindProfile() {
     } catch (e) { toast(e.message); }
   });
 
-  document.getElementById('btnLoadMore').addEventListener('click', () => loadLearned(true));
+  document.getElementById('btnMoreEn').addEventListener('click', () => loadLearned('en', true));
+  document.getElementById('btnMoreJp').addEventListener('click', () => loadLearned('jp', true));
   document.getElementById('learnedSearch').addEventListener('input', debounce(() => {
-    learnedOffset = 0;
-    loadLearned(false);
+    learnedOffset.en = 0;
+    learnedOffset.jp = 0;
+    loadLearned('en', false);
+    loadLearned('jp', false);
   }, 400));
-  document.getElementById('learnedFilter').addEventListener('change', () => {
-    learnedOffset = 0;
-    loadLearned(false);
-  });
 
   document.getElementById('btnExportSave').addEventListener('click', exportSave);
   document.getElementById('btnImportSave').addEventListener('click', () => {
@@ -703,28 +702,33 @@ async function openProfile() {
   document.getElementById('profileTotal').textContent = S.overview ? S.overview.total : '—';
   const cats = document.getElementById('profileCats');
   cats.innerHTML = '';
-  const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
+  const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研', jp: '日语' };
   for (const [cat, meta] of Object.entries(S.overview.categories)) {
-    cats.innerHTML += `<span class="cat-stat">${labels[cat]}：<b>${meta.learned}</b>/${meta.total}</span>`;
+    cats.innerHTML += `<span class="cat-stat">${labels[cat] || cat}：<b>${meta.learned}</b>/${meta.total}</span>`;
   }
-  learnedOffset = 0;
-  loadLearned(false);
+  learnedOffset.en = 0;
+  learnedOffset.jp = 0;
+  loadLearned('en', false);
+  loadLearned('jp', false);
 }
 
-async function loadLearned(append) {
+async function loadLearned(lang, append) {
+  const isJp = lang === 'jp';
+  const list = document.getElementById(isJp ? 'learnedListJp' : 'learnedListEn');
+  const moreWrap = document.getElementById(isJp ? 'learnedMoreJp' : 'learnedMoreEn');
+  const countEl = document.getElementById(isJp ? 'lmJpCount' : 'lmEnCount');
   const q = document.getElementById('learnedSearch').value.trim();
-  const filter = document.getElementById('learnedFilter').value;
-  const list = document.getElementById('learnedList');
   if (!append) list.innerHTML = '<div class="item-empty">正在查看玉简……</div>';
   try {
-    const params = new URLSearchParams({ limit: 50, offset: learnedOffset });
-    if (filter) params.set('category', filter);
+    const params = new URLSearchParams({ lang, limit: 50, offset: learnedOffset[lang] });
     if (q) params.set('q', q);
     const data = await httpGet('/api/learned?' + params.toString());
     if (!append) list.innerHTML = '';
-    const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
-    if (data.items.length === 0 && !append) {
-      list.innerHTML = '<div class="item-empty">尚未背下任何单词，快去修炼吧！</div>';
+    const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研', jp: '日语' };
+    if (!data.items.length) {
+      if (!append) {
+        list.innerHTML = `<div class="item-empty">还没有背下${isJp ? '日语' : '英语'}单词，快去修炼吧！</div>`;
+      }
     } else {
       for (const w of data.items) {
         const div = document.createElement('div');
@@ -736,12 +740,10 @@ async function loadLearned(append) {
           <span class="lw-meta">答对 ${w.correct_count} · 答错 ${w.wrong_count}<br>${fmtTime(w.first_at)}</span>`;
         list.appendChild(div);
       }
-      learnedOffset += data.items.length;
+      learnedOffset[lang] += data.items.length;
     }
-    document.getElementById('learnedMoreWrap').style.display = data.has_more ? 'block' : 'none';
-    document.querySelectorAll('.learned-total-line').forEach(el => el.remove());
-    list.insertAdjacentHTML('beforeend',
-      `<div class="item-empty learned-total-line" style="padding:8px;font-size:12px">共 ${data.total} 词</div>`);
+    countEl.textContent = data.total;
+    moreWrap.style.display = data.has_more ? 'block' : 'none';
   } catch (e) {
     list.innerHTML = `<div class="item-empty">加载失败：${esc(e.message)}</div>`;
   }

@@ -170,6 +170,32 @@ const driver = `
   await sleep(700);
   log('cultivate (free practice) ok. cult 50, stage', S.user.stage_name);
 
+  // 4.1) 已背单词按语言分开统计
+  let enLearned = await httpGet('/api/learned?lang=en');
+  assert(enLearned.total === 10, 'en learned 10, got ' + enLearned.total);
+  let jpLearned = await httpGet('/api/learned?lang=jp');
+  assert(jpLearned.total === 0, 'jp learned 0 before jp practice, got ' + jpLearned.total);
+  const jpWord = (await httpGet('/api/quiz?category=jp&difficulty=easy&mode=practice&count=1')).questions[0];
+  await httpPost('/api/answer', { category: 'jp', word: jpWord.word, correct: true, mode: 'cultivate' });
+  jpLearned = await httpGet('/api/learned?lang=jp');
+  assert(jpLearned.total === 1, 'jp learned 1 after answering, got ' + jpLearned.total);
+  assert(jpLearned.items[0].category === 'jp', 'jp learned item category');
+  enLearned = await httpGet('/api/learned?lang=en');
+  assert(enLearned.total === 10, 'en learned unchanged, got ' + enLearned.total);
+  log('learned split ok. en', enLearned.total, 'jp', jpLearned.total);
+
+  // 4.2) 个人中心：英语/日语两个模块
+  await openProfile();
+  await sleep(900);
+  assert(document.getElementById('learnedListEn').children.length > 0, 'profile en module rendered');
+  assert(document.getElementById('learnedListJp').children.length > 0, 'profile jp module rendered');
+  assert(document.getElementById('lmEnCount').textContent === '10',
+    'en module count 10, got ' + document.getElementById('lmEnCount').textContent);
+  assert(document.getElementById('lmJpCount').textContent === '1',
+    'jp module count 1, got ' + document.getElementById('lmJpCount').textContent);
+  log('profile split ok. en module', document.getElementById('learnedListEn').children.length,
+      'jp module', document.getElementById('learnedListJp').children.length);
+
   // 5) 副本（关卡模式）：第 1 关 3 波战斗 → 通关 + 掉落
   setNav('dungeon');
   await waitFor(() => document.getElementById('dungeonList').children.length > 0);
@@ -250,10 +276,19 @@ const driver = `
     me = await httpGet('/api/me');
   }
   assert(me.user.can_breakthrough, 'can_breakthrough at 大圆满, cult ' + me.user.cultivation);
+  // 8.0) 雷劫按当前语言抽题：日语已背太少应被拒绝
+  try {
+    await httpPost('/api/tribulation/start', { lang: 'jp' });
+    assert(false, 'jp tribulation should be rejected (only 1 jp word)');
+  } catch (e) {
+    assert(String(e.message).includes('日语'), 'jp tribulation message: ' + e.message);
+  }
   await refreshMe();
   assert(canBreakthrough(), 'ui canBreakthrough');
   await startTribulation(() => {});
   assert(Trib.state, 'tribulation started');
+  assert(Trib.state.questions.every(q => q.category !== 'jp'),
+    'tribulation uses english words only');
   let tg = 0;
   while (Trib.state && tg < 200) {
     tg++;

@@ -352,17 +352,28 @@
       </div>
       <div class="profile-search">
         <input id="learnedSearch" placeholder="搜索单词或释义…">
-        <select id="learnedFilter">
-          <option value="">全部词库</option>
-          <option value="cet4">四级</option>
-          <option value="cet6">六级</option>
-          <option value="kaoyan">考研</option>
-          <option value="jp">日语</option>
-        </select>
       </div>
-      <div class="learned-list" id="learnedList"></div>
-      <div class="learned-more" id="learnedMoreWrap" style="display:none">
-        <button class="btn btn-sm" id="btnLoadMore">加载更多</button>
+      <div class="learned-modules">
+        <div class="learned-module">
+          <div class="lm-head">
+            <span class="lm-title">英语词汇</span>
+            <span class="lm-count">已背 <b id="lmEnCount">0</b> 词</span>
+          </div>
+          <div class="learned-list" id="learnedListEn"></div>
+          <div class="learned-more" id="learnedMoreEn" style="display:none">
+            <button class="btn btn-sm" id="btnMoreEn">加载更多</button>
+          </div>
+        </div>
+        <div class="learned-module">
+          <div class="lm-head">
+            <span class="lm-title">日语词汇</span>
+            <span class="lm-count">已背 <b id="lmJpCount">0</b> 词</span>
+          </div>
+          <div class="learned-list" id="learnedListJp"></div>
+          <div class="learned-more" id="learnedMoreJp" style="display:none">
+            <button class="btn btn-sm" id="btnMoreJp">加载更多</button>
+          </div>
+        </div>
       </div>
       <button class="btn-close" data-close="profileOverlay">✕</button>
     </div>

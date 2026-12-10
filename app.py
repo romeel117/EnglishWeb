@@ -263,10 +263,16 @@ def api_overview():
 @login_required
 def api_learned():
     category = request.args.get("category") or None
+    lang = request.args.get("lang") or None
     q = (request.args.get("q") or "").strip() or None
     limit = min(200, max(1, int(request.args.get("limit", 50))))
     offset = max(0, int(request.args.get("offset", 0)))
-    total, items = db.get_learned(session["user_id"], category, q, limit, offset)
+    categories = None
+    if lang == "jp":
+        categories = ["jp"]
+    elif lang == "en":
+        categories = ["cet4", "cet6", "kaoyan"]
+    total, items = db.get_learned(session["user_id"], category, q, limit, offset, categories)
     return jsonify({"ok": True, "total": total, "items": items,
                     "has_more": offset + len(items) < total})
 
@@ -805,7 +811,7 @@ def api_dungeon_report():
 @app.post("/api/tribulation/start")
 @login_required
 def api_tribulation_start():
-    """引动雷劫：需大圆满方可尝试；从已背单词随机抽题，题数/伤害随目标境界提升。"""
+    """引动雷劫：需大圆满方可尝试；只从当前语言词库的已背单词抽题。"""
     uid = session["user_id"]
     user = db.get_user(uid)
     realm = user["realm"] or 0
@@ -816,11 +822,23 @@ def api_tribulation_start():
         stage = info["stage_name"]
         return jsonify({"ok": False, "error": f"当前为{info['realm_name']}{stage}，需修至大圆满方可引动雷劫"}), 400
 
+    data = request.get_json(silent=True) or {}
+    lang = data.get("lang") or ""
+    categories = None
+    lang_label = ""
+    if lang == "jp":
+        categories = ["jp"]
+        lang_label = "日语"
+    elif lang == "en":
+        categories = ["cet4", "cet6", "kaoyan"]
+        lang_label = "英语"
+
     target = realm + 1
     want = config.TRIBULATION_WORDS[target]
-    pool = db.get_learned_pool(uid)
+    pool = db.get_learned_pool(uid, categories=categories)
     if len(pool) < 3:
-        return jsonify({"ok": False, "error": "已背单词不足 3 个，无法凝聚词盾渡劫"}), 400
+        return jsonify({"ok": False,
+                        "error": f"{lang_label}已背单词不足 3 个，无法凝聚词盾渡劫"}), 400
     pool = pool[:want]
 
     questions = []

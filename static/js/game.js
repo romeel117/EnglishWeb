@@ -805,7 +805,8 @@ async function startTribulation(onDone) {
   if (Trib.state) return;
   Trib.onDone = onDone || null;
   try {
-    const data = await httpPost('/api/tribulation/start', {});
+    const data = await httpPost('/api/tribulation/start',
+      { lang: S.category === 'jp' ? 'jp' : 'en' });
     const t = data.tribulation;
     Trib.state = t;
     Trib.idx = 0;

@@ -387,14 +387,19 @@ def random_words(category, limit=10, exclude=None):
         conn.close()
 
 
-def get_learned_pool(user_id, limit=None):
-    """已背单词池（随机顺序），供雷劫抽题。"""
+def get_learned_pool(user_id, limit=None, categories=None):
+    """已背单词池（随机顺序），供雷劫抽题。categories 可限定语言（如 ["jp"]）。"""
     conn = get_db()
     try:
+        where = ["uw.user_id=?", "uw.correct_count>=1"]
+        params = [user_id]
+        if categories:
+            placeholders = ",".join("?" * len(categories))
+            where.append(f"uw.category IN ({placeholders})")
+            params.extend(categories)
         sql = ("SELECT uw.category, uw.word, w.meaning, w.phonetic FROM user_words uw "
                "JOIN words w ON w.category=uw.category AND w.word=uw.word "
-               "WHERE uw.user_id=? AND uw.correct_count>=1 ORDER BY RANDOM()")
-        params = [user_id]
+               f"WHERE {' AND '.join(where)} ORDER BY RANDOM()")
         if limit:
             sql += " LIMIT ?"
             params.append(limit)
@@ -457,7 +462,7 @@ def get_overview(user_id):
         conn.close()
 
 
-def get_learned(user_id, category=None, q=None, limit=50, offset=0):
+def get_learned(user_id, category=None, q=None, limit=50, offset=0, categories=None):
     conn = get_db()
     try:
         where = ["uw.user_id=?", "uw.correct_count>=1"]
@@ -465,6 +470,10 @@ def get_learned(user_id, category=None, q=None, limit=50, offset=0):
         if category:
             where.append("uw.category=?")
             params.append(category)
+        elif categories:
+            placeholders = ",".join("?" * len(categories))
+            where.append(f"uw.category IN ({placeholders})")
+            params.extend(categories)
         if q:
             where.append("(uw.word LIKE ? OR w.meaning LIKE ?)")
             params.extend([f"%{q}%", f"%{q}%"])
