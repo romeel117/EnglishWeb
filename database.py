@@ -713,7 +713,8 @@ def import_user_data(user_id, data):
             cat = w.get("category")
             word = (w.get("word") or "").strip()
             if cat not in CATEGORIES or not word or not re.fullmatch(
-                    r"[A-Za-z][A-Za-z' .\-]{0,60}", word):
+                    r"[A-Za-z0-9\u3040-\u30ff\u3400-\u9fff][A-Za-z0-9\u3040-\u30ff\u3400-\u9fff' .\-]{0,60}",
+                    word):
                 continue
             try:
                 cc = max(0, int(w.get("correct_count", 0)))

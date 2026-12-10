@@ -15,6 +15,8 @@
 | --- | --- |
 | 开始菜单 | 打开网页先显示**开始游戏菜单**（登录前），点击「开始游戏」弹出**英语词库选择**（四级/六级/考研），未登录则先登录/注册再进入 |
 | 登录 / 注册 | 弹窗式登录注册（SQLite 存储，密码哈希） |
+| 词库 | **四级 2607 / 六级 2345 / 考研 6705 / 日语 8041（JLPT N5~N1）**，四种词库自由切换；日语词条带中文释义与词性标注 |
+| 单词朗读 | 单词出现时自动朗读：**英文用 en-US 语音、日文用 ja-JP 语音**（自动识别假名/汉字），点击单词可重读，右上角 🔊 菜单可试听/开关 |
 | 登录后填写主角名字（道号） | 登录/注册后自动弹出起名框，可随机道号，个人中心可修改 |
 | 左上角选择词库 | 四级(2607词) / 六级(2345词) / 考研(6705词) 三个词库切换 |
 | 右上角个人中心 | 道号修改、境界/修为、各词库已背数、已背单词详情（搜索/筛选/分页）、**存档导出/导入** |
@@ -69,8 +71,9 @@ vendor/                 Flask、waitress 及依赖（本地，免安装）
 
 - 四级 / 六级：[qwerty-learner](https://github.com/RealKai42/qwerty-learner) `CET4_T.json` / `CET6_T.json`
 - 考研：[qwerty-learner](https://github.com/RealKai42/qwerty-learner) `2025KaoYanHongBaoShu.json`（2025 红宝书）
+- 日语：[rrrryf/japanese-learning](https://github.com/rrrryf/japanese-learning) 的 JLPT 词表（N5~N1，基于 OpenJLPT）+ 中文释义（gloss_zh），已合并为 `data/jp.json`（8041 词）
 
-重新构建：`python tools/download_words.py && python tools/build_wordbank.py`
+重新构建：`python tools/download_words.py && python tools/build_wordbank.py`（英/考研）、`python tools/download_jp.py && python tools/build_jp.py`（日语）
 
 ## 境界与雷劫数值（config.py）
 
@@ -114,11 +117,11 @@ vendor/                 Flask、waitress 及依赖（本地，免安装）
 - **自定义 BGM（可选）**：在 `static/audio/` 放入 `bgm_daily.mp3` / `bgm_battle.mp3`（或用 manifest.json 配置多首），游戏会自动优先播放文件（需自有版权/授权音频），详见 [static/audio/README.md](static/audio/README.md)
 - **音乐提前淡出**：切换场景前 1~1.4 秒淡出当前音乐，再淡入新曲目，不会硬切
 - **战斗音效**：开战号角、闪避、受击、答对/答错、胜利、失败、装备掉落、雷劫落雷
-- **单词标准读音**：使用浏览器 TTS（优先 en-US 英文语音），单词出现时自动朗读；**点击单词可重新朗读**
+- **单词标准读音**：使用浏览器 TTS，**英文词用 en-US 语音、日文词自动检测并改用 ja-JP 语音**；单词出现时自动朗读，**点击单词可重新朗读**；声音菜单里有「试听读音」按钮（按当前词库试听 hello / こんにちは）
 - **声音设置**：右上角 🔊 按钮打开菜单，可分别开关「背景音乐 / 战斗音效 / 单词发音」，偏好保存在 localStorage
-- **兼容处理**：浏览器自动播放限制（首次点击后才开始 BGM）、不支持 Web Audio/TTS 的环境静默降级
+- **兼容处理**：浏览器自动播放限制（首次点击后才开始 BGM）、iOS 语音手势解锁、不支持 Web Audio/TTS 的环境静默降级
 
-> 注：读音使用设备自带的语音引擎（Chrome/Edge/Safari 均内置英文语音）。若某台设备没有英文语音包，将回退为浏览器默认语音或静音。
+> 注：读音使用设备自带的语音引擎。英文需要英文语音包；**日文朗读需要系统安装日语语音**（Windows：设置→时间和语言→语言→添加日语→语音包；安卓：Google 文字转语音中的日语数据；iOS 自带 Kyoko 日语语音）。
 > 《我的世界》原声带版权归 C418/Mojang 所有，不能随项目分发；如需同类音乐请使用你拥有授权的音源，放入 `static/audio/` 即可自动生效。
 
 ## 主要 API

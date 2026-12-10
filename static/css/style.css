@@ -168,8 +168,8 @@ body.start-mode .layout { display: none; }
 }
 .start-hint { font-size: 12px; color: var(--ink-dim); margin-top: 18px; letter-spacing: 1px; }
 
-.bank-modal { width: min(660px, 96vw); }
-.bank-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 4px; }
+.bank-modal { width: min(760px, 96vw); }
+.bank-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 4px; }
 .bank-card {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 18px 10px; cursor: pointer; border-radius: 12px;
@@ -527,7 +527,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .trib-hp-wrap .hp-bar { height: 12px; }
 .trib-word {
   position: relative;
-  font-family: Georgia, "Times New Roman", serif; font-size: 40px;
+  font-family: Georgia, "Yu Gothic", "Hiragino Kaku Gothic ProN", "Microsoft YaHei", serif; font-size: 40px;
   color: #e8eeff; text-shadow: 0 0 22px rgba(140, 170, 255, 0.55); min-height: 48px;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -633,7 +633,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .cult-desc { color: var(--ink-dim); font-size: 14px; letter-spacing: 2px; margin-bottom: 22px; }
 .word-card {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Georgia, "Yu Gothic", "Hiragino Kaku Gothic ProN", "Microsoft YaHei", serif;
   font-size: 46px; color: var(--gold-bright); letter-spacing: 1px;
   text-shadow: 0 0 20px rgba(212, 175, 55, 0.45);
   overflow-wrap: anywhere;
@@ -742,7 +742,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(24, 34, 64, 0.85);
 }
 .speaker { font-size: 12px; color: var(--ink-dim); letter-spacing: 2px; margin-bottom: 6px; }
-.bubble-word { font-family: Georgia, serif; font-size: 34px; color: var(--gold-bright); overflow-wrap: anywhere; word-break: break-word; }
+.bubble-word { font-family: Georgia, "Yu Gothic", "Hiragino Kaku Gothic ProN", "Microsoft YaHei", serif; font-size: 34px; color: var(--gold-bright); overflow-wrap: anywhere; word-break: break-word; }
 
 /* ---------- 历练：帮助 ---------- */
 .help-wrap { max-width: 680px; margin: 0 auto; text-align: center; }
@@ -821,7 +821,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(24, 34, 64, 0.65);
 }
-.learned-item .lw-word { font-family: Georgia, serif; font-size: 17px; color: var(--gold-bright); min-width: 130px; overflow-wrap: anywhere; }
+.learned-item .lw-word { font-family: Georgia, "Yu Gothic", "Hiragino Kaku Gothic ProN", "Microsoft YaHei", serif; font-size: 17px; color: var(--gold-bright); min-width: 130px; overflow-wrap: anywhere; }
 .learned-item .lw-meaning { flex: 1; font-size: 13px; color: var(--ink); line-height: 1.6; }
 .learned-item .lw-meta { text-align: right; font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
 .learned-item .lw-cat {
@@ -918,6 +918,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .hub-combat { gap: 12px; font-size: 11px; }
   .hub-nav { grid-template-columns: 1fr; gap: 6px; }
   .hub-nav-btn { padding: 10px 12px; font-size: 14px; }
+
+  /* 词库选择卡片两列 */
+  .bank-grid { grid-template-columns: repeat(2, 1fr); }
 
   /* 面板 */
   .panel { padding: 18px 12px; }

@@ -86,6 +86,7 @@ function renderBankGrid() {
     ['cet4', '📘', '四级词汇'],
     ['cet6', '📗', '六级词汇'],
     ['kaoyan', '📕', '考研词汇'],
+    ['jp', '🇯🇵', '日语词汇'],
   ];
   for (const [cat, icon, label] of meta) {
     const total = S.stats ? S.stats.categories[cat].total : '—';
@@ -170,8 +171,10 @@ function bindSound() {
       toast('当前浏览器不支持语音朗读，请换用 Chrome / Edge / Safari');
       return;
     }
-    const ok = AudioMgr.speak('hello');
-    toast(ok ? '正在朗读 hello…若无声音请检查系统音量与英文语音包' : '朗读调用失败，请查看浏览器控制台日志');
+    const sample = S.category === 'jp' ? 'こんにちは' : 'hello';
+    const ok = AudioMgr.speak(sample);
+    toast(ok ? `正在朗读 ${sample}…若无声音请检查系统音量与语音包`
+      : '朗读调用失败，请查看浏览器控制台日志');
   });
   console.log('[TTS] 语音朗读可用:', AudioMgr.ttsAvailable(), '当前开关:', AudioMgr.speakOn);
   // 预加载英文语音列表（部分浏览器异步返回）
@@ -250,7 +253,7 @@ function setNav(name) {
 }
 
 function renderCategoryTabs() {
-  const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研' };
+  const labels = { cet4: '四级', cet6: '六级', kaoyan: '考研', jp: '日语' };
   document.querySelectorAll('.cat-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.cat === S.category);
     btn.textContent = labels[btn.dataset.cat];

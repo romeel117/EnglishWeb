@@ -404,22 +404,30 @@ const AudioMgr = {
     const U = window.SpeechSynthesisUtterance ||
       (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
     if (!U) { console.warn('[TTS] SpeechSynthesisUtterance 不可用'); return false; }
+    // 日文（假名/汉字）用日语语音，其余用英语语音
+    const isJp = /[\u3040-\u30ff\u3400-\u9fff]/.test(String(word));
+    const lang = isJp ? 'ja-JP' : 'en-US';
+    const voiceKey = isJp ? 'ja' : 'en';
     try {
       if (synth.paused) synth.resume();
       synth.cancel();
-      // 缓存英文语音
-      if (!this.voice && synth.getVoices) {
+      // 缓存对应语言的语音
+      this.voices = this.voices || {};
+      if (!this.voices[voiceKey] && synth.getVoices) {
         const voices = synth.getVoices() || [];
-        this.voice = voices.find(v => /^en[-_]US/i.test(v.lang)) ||
-                     voices.find(v => /^en[-_]GB/i.test(v.lang)) ||
-                     voices.find(v => /^en/i.test(v.lang)) || null;
+        this.voices[voiceKey] = isJp
+          ? (voices.find(v => /^ja[-_]JP/i.test(v.lang)) ||
+             voices.find(v => /^ja/i.test(v.lang)) || null)
+          : (voices.find(v => /^en[-_]US/i.test(v.lang)) ||
+             voices.find(v => /^en[-_]GB/i.test(v.lang)) ||
+             voices.find(v => /^en/i.test(v.lang)) || null);
       }
       const u = new U(String(word));
-      u.lang = 'en-US';
+      u.lang = lang;
       u.rate = 0.82;
       u.pitch = 1;
       u.volume = 1;
-      if (this.voice) u.voice = this.voice;
+      if (this.voices[voiceKey]) u.voice = this.voices[voiceKey];
       u.onerror = (ev) => {
         console.warn('[TTS] 朗读失败:', ev && ev.error, ev && ev.message);
       };

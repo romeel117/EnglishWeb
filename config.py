@@ -13,6 +13,7 @@ CATEGORIES = {
     "cet4":   {"label": "四级词汇", "file": "cet4.json"},
     "cet6":   {"label": "六级词汇", "file": "cet6.json"},
     "kaoyan": {"label": "考研词汇", "file": "kaoyan.json"},
+    "jp":     {"label": "日语词汇", "file": "jp.json"},
 }
 
 # 计时规则：答题时长恒在 [MIN_ANSWER_SECONDS, MAX_ANSWER_SECONDS] 之间

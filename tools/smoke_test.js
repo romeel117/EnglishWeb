@@ -118,8 +118,10 @@ const driver = `
   const ready = docListeners.filter(([ev]) => ev === 'DOMContentLoaded');
   for (const [, fn] of ready) await fn();
   await sleep(600);
-  assert(S.stats && Object.keys(S.stats.categories).length === 3, 'stats loaded');
-  log('stats ok:', Object.keys(S.stats.categories).join(','));
+  assert(S.stats && Object.keys(S.stats.categories).length === 4, 'stats loaded (4 wordbanks)');
+  assert(S.stats.categories.jp && S.stats.categories.jp.total > 1000, 'japanese wordbank loaded');
+  log('stats ok:', Object.keys(S.stats.categories).join(','),
+      'japanese words:', S.stats.categories.jp.total);
 
   // 2) 注册 + 道号
   const uname = 'mem' + Date.now();
@@ -133,6 +135,13 @@ const driver = `
   assert(S.user.realm === 0 && S.user.stage === 0, 'fresh realm/stage');
   assert(S.user.battle_stats && S.user.battle_stats.atk === 12, 'battle stats');
   log('register ok:', S.user.character_name, realmDisplay(S.user), 'atk', S.user.battle_stats.atk);
+
+  // 2.1) 日语题库抽查
+  const jq = await httpGet('/api/quiz?category=jp&difficulty=easy&mode=practice&count=5');
+  assert(jq.questions.length === 5, 'jp quiz questions');
+  assert(/[\u3040-\u30ff\u3400-\u9fff]/.test(jq.questions[0].word), 'jp word contains kana/kanji');
+  assert(jq.questions[0].options.length === 4, 'jp quiz 4 options');
+  log('jp quiz ok:', jq.questions[0].word);
 
   // 3) 未到大圆满时渡劫被拒绝
   try {
